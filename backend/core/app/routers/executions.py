@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -6,7 +7,9 @@ from app.database import get_db
 from app.models import User, Workflow, Execution, ExecutionStatus
 from app.schemas import ExecutionCreate, ExecutionResponse
 from app.auth import get_current_user
+from app.pipeline_executor import execute_pipeline
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/executions", tags=["executions"])
 
 
@@ -33,20 +36,35 @@ async def create_execution(
     await db.flush()
     await db.refresh(execution)
 
-    # In MVP, we simulate execution (Celery integration is for future)
     execution.status = ExecutionStatus.RUNNING
     execution.started_at = datetime.utcnow()
     await db.flush()
 
-    # Simulate completion
-    execution.status = ExecutionStatus.SUCCESS
+    try:
+        pipeline_result = await execute_pipeline(
+            workflow.definition or {},
+            data.inputs,
+        )
+        execution.status = ExecutionStatus.SUCCESS
+        execution.outputs = pipeline_result
+        execution.logs = pipeline_result.get("execution_log", [])
+        execution.node_statuses = {
+            nid: res.get("status", "completed")
+            for nid, res in pipeline_result.get("node_results", {}).items()
+        }
+    except Exception as exc:
+        logger.exception("Pipeline execution failed for workflow %s", data.workflow_id)
+        execution.status = ExecutionStatus.FAILED
+        execution.outputs = {"error": str(exc)}
+        execution.logs = [
+            {
+                "timestamp": datetime.utcnow().isoformat(),
+                "level": "error",
+                "message": f"Pipeline failed: {exc}",
+            }
+        ]
+
     execution.completed_at = datetime.utcnow()
-    execution.outputs = {"result": "Workflow executed successfully", "simulated": True}
-    execution.logs = [
-        {"timestamp": datetime.utcnow().isoformat(), "level": "info", "message": "Execution started"},
-        {"timestamp": datetime.utcnow().isoformat(), "level": "info", "message": "All nodes completed"},
-        {"timestamp": datetime.utcnow().isoformat(), "level": "info", "message": "Execution finished"},
-    ]
     await db.flush()
     await db.refresh(execution)
     return execution

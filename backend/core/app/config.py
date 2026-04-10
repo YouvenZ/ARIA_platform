@@ -27,6 +27,9 @@ class Settings(BaseSettings):
     MINIO_SECRET_KEY: str = "ariapassword"
     MINIO_BUCKET: str = "aria-storage"
 
+    # LLM
+    ANTHROPIC_API_KEY: str = ""
+
     # CORS
     CORS_ORIGINS: list[str] = ["http://localhost:3000"]
 

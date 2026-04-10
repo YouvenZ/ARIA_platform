@@ -29,6 +29,7 @@ services:
       - MINIO_SECRET_KEY=ariapassword
       - SECRET_KEY=aria-hackathon-secret-key-change-in-prod
       - CORS_ORIGINS=["http://localhost:3000"]
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
     depends_on:
       postgres:
         condition: service_healthy

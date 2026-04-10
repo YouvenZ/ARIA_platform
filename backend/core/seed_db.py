@@ -1,183 +1,579 @@
-"""Seed script to populate the database with demo data."""
+"""Seed script to populate the database with demo data.
+
+v0.7.0: Each workflow now includes a full `definition` JSON consumed by
+the ARIA pipeline executor (pytorch_model, sklearn_model, llm, captum,
+rule_engine, dicom_op, hl7_fhir, python, notification nodes).
+Two new workflows demonstrate sequential and parallel LLM chains via Claude.
+"""
 import asyncio
-import uuid
-from datetime import datetime
+import random as _rnd
 from app.database import async_session, init_db
 from app.models import (
     User, Institution, Department, Workflow, WorkflowNode, WorkflowEdge,
     MarketplaceListing, Review, WorkflowStatus, WorkflowVisibility,
-    UserRole, PricingModel
+    UserRole, PricingModel,
 )
 from app.auth import hash_password
 
 
 DEMO_WORKFLOWS = [
+    # ── 1. Chest X-Ray AI Pre-Screening ──────────────────────────────────────
     {
         "name": "Chest X-Ray AI Pre-Screening",
         "slug": "chest-xray-ai-pre-screening",
-        "description": "Automated pre-screening of chest X-rays for pneumonia, nodules, and cardiomegaly. Uses CheXNet for classification, GradCAM for explainability, and LLM for report generation.",
+        "description": (
+            "Automated pre-screening of chest X-rays for pneumonia, nodules, and cardiomegaly. "
+            "Uses CheXNet classification, GradCAM explainability, and Claude for report generation."
+        ),
         "category": "radiology",
         "tags": ["radiology", "chest-xray", "screening", "pneumonia", "AI"],
         "labels": ["Peer-Reviewed", "Published"],
+        "definition": {
+            "version": "1.0",
+            "nodes": [
+                {"id": "dicom_in", "type": "dicom_op", "label": "DICOM Input",
+                 "config": {"operation": "read", "source": "pacs", "modality": "CR"}},
+                {"id": "preprocess", "type": "python", "label": "Preprocess Image",
+                 "config": {"script": "normalize_cxr.py", "description": "DICOM → normalised tensor"}},
+                {"id": "inference", "type": "pytorch_model", "label": "CheXNet Inference",
+                 "config": {
+                     "model": "chexnet-v2",
+                     "task": "classification",
+                     "class_names": ["Normal", "Pneumonia", "Nodule", "Cardiomegaly", "Pleural Effusion"],
+                     "generate_heatmap": True,
+                 }},
+                {"id": "xai", "type": "captum", "label": "GradCAM Explanation",
+                 "config": {"method": "GradCAM"}},
+                {"id": "report", "type": "llm", "label": "Generate Radiology Report",
+                 "config": {
+                     "model": "claude-3-5-haiku-20241022",
+                     "system_prompt": (
+                         "You are an expert radiologist AI assistant generating concise, "
+                         "structured radiology report drafts."
+                     ),
+                     "prompt": (
+                         "Based on these chest X-ray AI analysis results, generate a brief "
+                         "structured radiology report in clinical format:"
+                     ),
+                     "template": "radiology_report",
+                 }},
+                {"id": "priority", "type": "rule_engine", "label": "Priority Flag",
+                 "config": {
+                     "rules": [
+                         {"condition": "confidence > 0.85", "action": "flag_urgent"},
+                         {"condition": "confidence > 0.6",  "action": "flag_review"},
+                     ]
+                 }},
+            ],
+            "edges": [
+                {"source": "dicom_in",  "target": "preprocess"},
+                {"source": "preprocess", "target": "inference"},
+                {"source": "preprocess", "target": "xai"},
+                {"source": "inference",  "target": "report"},
+                {"source": "inference",  "target": "priority"},
+                {"source": "xai",        "target": "report"},
+            ],
+        },
         "nodes": [
-            {"node_id": "input_1", "type": "dicom_op", "label": "DICOM Input", "position_x": 50, "position_y": 200,
-             "config": {"operation": "read", "source": "pacs"}},
-            {"node_id": "preprocess_1", "type": "python", "label": "Preprocess Image", "position_x": 300, "position_y": 200,
-             "config": {"script": "normalize_cxr.py", "description": "DICOM to normalized tensor"}},
-            {"node_id": "inference_1", "type": "pytorch_model", "label": "CheXNet Inference", "position_x": 550, "position_y": 150,
-             "config": {"model": "chexnet-v2", "task": "multi-label-classification"}},
-            {"node_id": "xai_1", "type": "captum", "label": "GradCAM Explanation", "position_x": 550, "position_y": 300,
-             "config": {"method": "GradCAM"}},
-            {"node_id": "report_1", "type": "llm", "label": "Generate Report", "position_x": 800, "position_y": 200,
-             "config": {"model": "medical-llama-3", "template": "radiology_report"}},
-            {"node_id": "priority_1", "type": "rule_engine", "label": "Priority Flag", "position_x": 800, "position_y": 350,
-             "config": {"rules": [
-                 {"condition": "pneumothorax > 0.8", "action": "flag_urgent"},
-                 {"condition": "nodule > 0.7", "action": "flag_review"}
-             ]}},
+            {"node_id": "dicom_in",  "type": "dicom_op",       "label": "DICOM Input",           "position_x": 50,  "position_y": 200, "config": {"operation": "read"}},
+            {"node_id": "preprocess","type": "python",          "label": "Preprocess Image",       "position_x": 270, "position_y": 200, "config": {}},
+            {"node_id": "inference", "type": "pytorch_model",   "label": "CheXNet Inference",      "position_x": 490, "position_y": 130, "config": {}},
+            {"node_id": "xai",       "type": "captum",          "label": "GradCAM Explanation",    "position_x": 490, "position_y": 290, "config": {}},
+            {"node_id": "report",    "type": "llm",             "label": "Generate Report",        "position_x": 710, "position_y": 200, "config": {}},
+            {"node_id": "priority",  "type": "rule_engine",     "label": "Priority Flag",          "position_x": 930, "position_y": 200, "config": {}},
         ],
         "edges": [
-            {"source": "input_1", "target": "preprocess_1"},
-            {"source": "preprocess_1", "target": "inference_1"},
-            {"source": "preprocess_1", "target": "xai_1"},
-            {"source": "inference_1", "target": "report_1"},
-            {"source": "inference_1", "target": "priority_1"},
-            {"source": "xai_1", "target": "report_1"},
+            {"source": "dicom_in",  "target": "preprocess"},
+            {"source": "preprocess","target": "inference"},
+            {"source": "preprocess","target": "xai"},
+            {"source": "inference", "target": "report"},
+            {"source": "inference", "target": "priority"},
+            {"source": "xai",       "target": "report"},
         ],
     },
+
+    # ── 2. Diabetic Retinopathy Grader ───────────────────────────────────────
     {
         "name": "Diabetic Retinopathy Grader",
         "slug": "diabetic-retinopathy-grader",
-        "description": "Grades diabetic retinopathy severity from retinal fundus images using AI classification with GradCAM explainability and automated clinical note generation.",
+        "description": (
+            "Grades diabetic retinopathy severity from retinal fundus images using AI "
+            "classification, GradCAM explainability, and automated clinical note generation."
+        ),
         "category": "ophthalmology",
         "tags": ["ophthalmology", "diabetic-retinopathy", "fundus", "screening"],
         "labels": ["Published", "Approved by: Ophthalmology Dept"],
+        "definition": {
+            "version": "1.0",
+            "nodes": [
+                {"id": "img_in",    "type": "dicom_op",      "label": "Fundus Image Input",
+                 "config": {"operation": "read", "formats": ["dicom", "jpeg", "png"]}},
+                {"id": "preprocess","type": "python",         "label": "Image Preprocessing",
+                 "config": {"script": "preprocess_fundus.py"}},
+                {"id": "dr_model",  "type": "pytorch_model",  "label": "DR Grading Model (RETFound)",
+                 "config": {
+                     "model": "retfound-dr-grading",
+                     "task": "classification",
+                     "class_names": ["No DR", "Mild NPDR", "Moderate NPDR", "Severe NPDR", "PDR"],
+                 }},
+                {"id": "xai",       "type": "captum",         "label": "GradCAM Heatmap",
+                 "config": {"method": "GradCAM"}},
+                {"id": "note",      "type": "llm",            "label": "Clinical Note (Claude)",
+                 "config": {
+                     "model": "claude-3-5-haiku-20241022",
+                     "system_prompt": (
+                         "You are an ophthalmology AI assistant specialised in diabetic "
+                         "retinopathy assessment and clinical documentation."
+                     ),
+                     "prompt": (
+                         "Given these retinal analysis results, generate a short clinical note "
+                         "for the referring physician, including grading, key findings, and "
+                         "follow-up recommendations:"
+                     ),
+                     "template": "ophthalmology_note",
+                 }},
+            ],
+            "edges": [
+                {"source": "img_in",    "target": "preprocess"},
+                {"source": "preprocess","target": "dr_model"},
+                {"source": "preprocess","target": "xai"},
+                {"source": "dr_model",  "target": "note"},
+                {"source": "xai",       "target": "note"},
+            ],
+        },
         "nodes": [
-            {"node_id": "input_1", "type": "dicom_op", "label": "Fundus Image Input", "position_x": 50, "position_y": 200,
-             "config": {"operation": "read", "formats": ["dicom", "jpeg", "png"]}},
-            {"node_id": "preprocess_1", "type": "python", "label": "Image Preprocessing", "position_x": 300, "position_y": 200,
-             "config": {"script": "preprocess_fundus.py"}},
-            {"node_id": "inference_1", "type": "pytorch_model", "label": "DR Grading Model", "position_x": 550, "position_y": 150,
-             "config": {"model": "retfound-dr-grading", "task": "classification", "classes": ["No DR", "Mild", "Moderate", "Severe", "Proliferative"]}},
-            {"node_id": "xai_1", "type": "captum", "label": "GradCAM Heatmap", "position_x": 550, "position_y": 300,
-             "config": {"method": "GradCAM"}},
-            {"node_id": "report_1", "type": "llm", "label": "Clinical Note", "position_x": 800, "position_y": 200,
-             "config": {"model": "medical-llama-3", "template": "ophthalmology_note"}},
+            {"node_id": "img_in",    "type": "dicom_op",    "label": "Fundus Image Input",    "position_x": 50,  "position_y": 200, "config": {}},
+            {"node_id": "preprocess","type": "python",      "label": "Image Preprocessing",   "position_x": 270, "position_y": 200, "config": {}},
+            {"node_id": "dr_model",  "type": "pytorch_model","label": "DR Grading Model",     "position_x": 490, "position_y": 130, "config": {}},
+            {"node_id": "xai",       "type": "captum",      "label": "GradCAM Heatmap",       "position_x": 490, "position_y": 290, "config": {}},
+            {"node_id": "note",      "type": "llm",         "label": "Clinical Note",         "position_x": 710, "position_y": 200, "config": {}},
         ],
         "edges": [
-            {"source": "input_1", "target": "preprocess_1"},
-            {"source": "preprocess_1", "target": "inference_1"},
-            {"source": "preprocess_1", "target": "xai_1"},
-            {"source": "inference_1", "target": "report_1"},
-            {"source": "xai_1", "target": "report_1"},
+            {"source": "img_in",    "target": "preprocess"},
+            {"source": "preprocess","target": "dr_model"},
+            {"source": "preprocess","target": "xai"},
+            {"source": "dr_model",  "target": "note"},
+            {"source": "xai",       "target": "note"},
         ],
     },
+
+    # ── 3. Clinical Document Summarizer ──────────────────────────────────────
     {
         "name": "Clinical Document Summarizer",
         "slug": "clinical-document-summarizer",
-        "description": "Summarizes long clinical notes, discharge summaries, or referral letters into concise briefs using medical LLM. Supports FHIR DocumentReference input.",
+        "description": (
+            "Summarises long clinical notes, discharge summaries, or referral letters into "
+            "concise briefs using Claude. Supports FHIR DocumentReference input."
+        ),
         "category": "cross_specialty",
         "tags": ["NLP", "summarization", "clinical-notes", "LLM"],
         "labels": ["Published", "Open Source"],
+        "definition": {
+            "version": "1.0",
+            "nodes": [
+                {"id": "fhir_in",   "type": "hl7_fhir",   "label": "FHIR Document Input",
+                 "config": {"resource": "DocumentReference", "operation": "read"}},
+                {"id": "extract",   "type": "python",      "label": "Text Extraction",
+                 "config": {"script": "extract_clinical_text.py"}},
+                {"id": "summarize", "type": "llm",         "label": "LLM Summarisation (Claude)",
+                 "config": {
+                     "model": "claude-3-5-haiku-20241022",
+                     "system_prompt": (
+                         "You are a clinical documentation AI. Summarise the provided clinical "
+                         "text into a clear, structured brief suitable for rapid clinician review."
+                     ),
+                     "prompt": (
+                         "Summarise the following clinical document in 3–5 bullet points, "
+                         "highlighting chief complaint, key findings, medications, and "
+                         "follow-up actions:"
+                     ),
+                     "template": "summarization",
+                 }},
+                {"id": "notify",    "type": "notification","label": "Send Summary",
+                 "config": {"channels": ["in_app", "email"]}},
+            ],
+            "edges": [
+                {"source": "fhir_in",  "target": "extract"},
+                {"source": "extract",  "target": "summarize"},
+                {"source": "summarize","target": "notify"},
+            ],
+        },
         "nodes": [
-            {"node_id": "input_1", "type": "hl7_fhir", "label": "FHIR Document Input", "position_x": 50, "position_y": 200,
-             "config": {"resource": "DocumentReference", "operation": "read"}},
-            {"node_id": "extract_1", "type": "python", "label": "Text Extraction", "position_x": 300, "position_y": 200,
-             "config": {"script": "extract_clinical_text.py"}},
-            {"node_id": "summarize_1", "type": "llm", "label": "LLM Summarization", "position_x": 550, "position_y": 200,
-             "config": {"model": "biomistral-7b", "task": "summarization", "max_tokens": 500}},
-            {"node_id": "output_1", "type": "notification", "label": "Send Summary", "position_x": 800, "position_y": 200,
-             "config": {"channels": ["in_app", "email"]}},
+            {"node_id": "fhir_in",  "type": "hl7_fhir",   "label": "FHIR Document Input",  "position_x": 50,  "position_y": 200, "config": {}},
+            {"node_id": "extract",  "type": "python",      "label": "Text Extraction",       "position_x": 270, "position_y": 200, "config": {}},
+            {"node_id": "summarize","type": "llm",         "label": "LLM Summarisation",     "position_x": 490, "position_y": 200, "config": {}},
+            {"node_id": "notify",   "type": "notification","label": "Send Summary",           "position_x": 710, "position_y": 200, "config": {}},
         ],
         "edges": [
-            {"source": "input_1", "target": "extract_1"},
-            {"source": "extract_1", "target": "summarize_1"},
-            {"source": "summarize_1", "target": "output_1"},
+            {"source": "fhir_in",  "target": "extract"},
+            {"source": "extract",  "target": "summarize"},
+            {"source": "summarize","target": "notify"},
         ],
     },
+
+    # ── 4. Triage Severity Scorer ─────────────────────────────────────────────
     {
         "name": "Triage Severity Scorer",
         "slug": "triage-severity-scorer",
-        "description": "Calculates Emergency Severity Index (ESI) level from patient presentation data including vital signs, chief complaint, and symptoms.",
+        "description": (
+            "Calculates Emergency Severity Index (ESI) level from patient vital signs and "
+            "chief complaint using a scikit-learn classifier with rule-based escalation."
+        ),
         "category": "nursing",
         "tags": ["nursing", "triage", "emergency", "ESI", "scoring"],
         "labels": ["Published"],
+        "definition": {
+            "version": "1.0",
+            "nodes": [
+                {"id": "vitals_in", "type": "hl7_fhir",      "label": "Patient Vitals (FHIR)",
+                 "config": {"resources": ["Observation", "Condition"]}},
+                {"id": "extract",   "type": "python",          "label": "Feature Extraction",
+                 "config": {"script": "extract_triage_features.py"}},
+                {"id": "esi_model", "type": "sklearn_model",   "label": "ESI Classifier",
+                 "config": {
+                     "model_type": "gradient_boosting",
+                     "task": "classification",
+                     "class_names": [
+                         "ESI-1 Immediate", "ESI-2 Emergent", "ESI-3 Urgent",
+                         "ESI-4 Less Urgent", "ESI-5 Non-urgent",
+                     ],
+                     "features": ["heart_rate", "spo2", "resp_rate", "temp", "bp_systolic", "gcs"],
+                 }},
+                {"id": "rules",     "type": "rule_engine",     "label": "Escalation Rules",
+                 "config": {
+                     "rules": [
+                         {"condition": "confidence > 0.8", "action": "flag_immediate"},
+                         {"condition": "confidence > 0.5", "action": "flag_urgent"},
+                     ]
+                 }},
+            ],
+            "edges": [
+                {"source": "vitals_in","target": "extract"},
+                {"source": "extract",  "target": "esi_model"},
+                {"source": "esi_model","target": "rules"},
+            ],
+        },
         "nodes": [
-            {"node_id": "input_1", "type": "hl7_fhir", "label": "Patient Data Input", "position_x": 50, "position_y": 200,
-             "config": {"resources": ["Observation", "Condition"]}},
-            {"node_id": "extract_1", "type": "python", "label": "Feature Extraction", "position_x": 300, "position_y": 200,
-             "config": {"script": "extract_triage_features.py"}},
-            {"node_id": "model_1", "type": "sklearn_model", "label": "ESI Classifier", "position_x": 550, "position_y": 200,
-             "config": {"model": "esi-classifier-v1", "task": "classification"}},
-            {"node_id": "rules_1", "type": "rule_engine", "label": "Action Rules", "position_x": 800, "position_y": 200,
-             "config": {"rules": [
-                 {"condition": "esi_level <= 2", "action": "flag_immediate"},
-                 {"condition": "esi_level == 3", "action": "flag_urgent"},
-             ]}},
+            {"node_id": "vitals_in","type": "hl7_fhir",    "label": "Patient Vitals",      "position_x": 50,  "position_y": 200, "config": {}},
+            {"node_id": "extract",  "type": "python",      "label": "Feature Extraction",  "position_x": 270, "position_y": 200, "config": {}},
+            {"node_id": "esi_model","type": "sklearn_model","label": "ESI Classifier",     "position_x": 490, "position_y": 200, "config": {}},
+            {"node_id": "rules",    "type": "rule_engine", "label": "Escalation Rules",    "position_x": 710, "position_y": 200, "config": {}},
         ],
         "edges": [
-            {"source": "input_1", "target": "extract_1"},
-            {"source": "extract_1", "target": "model_1"},
-            {"source": "model_1", "target": "rules_1"},
+            {"source": "vitals_in","target": "extract"},
+            {"source": "extract",  "target": "esi_model"},
+            {"source": "esi_model","target": "rules"},
         ],
     },
+
+    # ── 5. ECG Anomaly Detector ───────────────────────────────────────────────
     {
         "name": "ECG Anomaly Detector",
         "slug": "ecg-anomaly-detector",
-        "description": "Classifies 12-lead ECG for arrhythmias, ST-segment changes, and conduction abnormalities with explainable AI.",
+        "description": (
+            "Classifies 12-lead ECGs for arrhythmias and conduction abnormalities using a "
+            "Transformer-based model with IntegratedGradients attribution and Claude report."
+        ),
         "category": "cardiology",
         "tags": ["cardiology", "ECG", "arrhythmia", "anomaly-detection"],
         "labels": ["Published", "Peer-Reviewed"],
+        "definition": {
+            "version": "1.0",
+            "nodes": [
+                {"id": "ecg_in",    "type": "dicom_op",     "label": "ECG Data Input",
+                 "config": {"operation": "read", "modality": "ECG", "leads": 12}},
+                {"id": "signal",    "type": "python",        "label": "Signal Processing",
+                 "config": {"script": "process_ecg.py", "filters": ["bandpass", "notch"]}},
+                {"id": "ecg_model", "type": "pytorch_model", "label": "ECG Transformer",
+                 "config": {
+                     "model": "ecg-transformer-v1",
+                     "task": "classification",
+                     "class_names": [
+                         "Normal Sinus Rhythm", "Atrial Fibrillation", "ST Depression",
+                         "ST Elevation (STEMI)", "LBBB", "RBBB",
+                     ],
+                 }},
+                {"id": "xai",       "type": "captum",        "label": "IntegratedGradients Attribution",
+                 "config": {"method": "IntegratedGradients"}},
+                {"id": "ecg_report","type": "llm",           "label": "ECG Report (Claude)",
+                 "config": {
+                     "model": "claude-3-5-haiku-20241022",
+                     "system_prompt": (
+                         "You are a cardiologist AI assistant interpreting ECG results "
+                         "generated by an automated analysis pipeline."
+                     ),
+                     "prompt": (
+                         "Generate a concise ECG interpretation report based on these AI findings. "
+                         "Include rhythm analysis, key abnormalities, and clinical recommendations:"
+                     ),
+                     "template": "ecg_report",
+                 }},
+            ],
+            "edges": [
+                {"source": "ecg_in",   "target": "signal"},
+                {"source": "signal",   "target": "ecg_model"},
+                {"source": "signal",   "target": "xai"},
+                {"source": "ecg_model","target": "ecg_report"},
+                {"source": "xai",      "target": "ecg_report"},
+            ],
+        },
         "nodes": [
-            {"node_id": "input_1", "type": "dicom_op", "label": "ECG Data Input", "position_x": 50, "position_y": 200,
-             "config": {"operation": "read", "modality": "ECG"}},
-            {"node_id": "preprocess_1", "type": "python", "label": "Signal Processing", "position_x": 300, "position_y": 200,
-             "config": {"script": "process_ecg.py"}},
-            {"node_id": "inference_1", "type": "pytorch_model", "label": "ECG Classifier", "position_x": 550, "position_y": 200,
-             "config": {"model": "ecg-transformer-v1", "task": "multi-label-classification"}},
-            {"node_id": "xai_1", "type": "captum", "label": "SHAP Attribution", "position_x": 550, "position_y": 350,
-             "config": {"method": "IntegratedGradients"}},
-            {"node_id": "report_1", "type": "llm", "label": "ECG Report", "position_x": 800, "position_y": 200,
-             "config": {"model": "medical-llama-3", "template": "ecg_report"}},
+            {"node_id": "ecg_in",    "type": "dicom_op",    "label": "ECG Data Input",          "position_x": 50,  "position_y": 200, "config": {}},
+            {"node_id": "signal",    "type": "python",      "label": "Signal Processing",        "position_x": 270, "position_y": 200, "config": {}},
+            {"node_id": "ecg_model", "type": "pytorch_model","label": "ECG Transformer",         "position_x": 490, "position_y": 130, "config": {}},
+            {"node_id": "xai",       "type": "captum",      "label": "IntegratedGradients",      "position_x": 490, "position_y": 290, "config": {}},
+            {"node_id": "ecg_report","type": "llm",         "label": "ECG Report",               "position_x": 710, "position_y": 200, "config": {}},
         ],
         "edges": [
-            {"source": "input_1", "target": "preprocess_1"},
-            {"source": "preprocess_1", "target": "inference_1"},
-            {"source": "preprocess_1", "target": "xai_1"},
-            {"source": "inference_1", "target": "report_1"},
-            {"source": "xai_1", "target": "report_1"},
+            {"source": "ecg_in",   "target": "signal"},
+            {"source": "signal",   "target": "ecg_model"},
+            {"source": "signal",   "target": "xai"},
+            {"source": "ecg_model","target": "ecg_report"},
+            {"source": "xai",      "target": "ecg_report"},
         ],
     },
+
+    # ── 6. Skin Lesion Classifier ─────────────────────────────────────────────
     {
         "name": "Skin Lesion Classifier",
         "slug": "skin-lesion-classifier",
-        "description": "Classifies dermoscopic images for melanoma, BCC, SCC, and benign lesions using EfficientNet with GradCAM visualization.",
+        "description": (
+            "Classifies dermoscopic images for melanoma, BCC, SCC, and benign lesions using "
+            "EfficientNet with GradCAM visualisation and automated dermatology note."
+        ),
         "category": "dermatology",
         "tags": ["dermatology", "skin-lesion", "melanoma", "classification"],
         "labels": ["Published"],
+        "definition": {
+            "version": "1.0",
+            "nodes": [
+                {"id": "img_in",   "type": "dicom_op",    "label": "Dermoscopy Image Input",
+                 "config": {"operation": "read", "formats": ["dicom", "jpeg", "png"]}},
+                {"id": "preprocess","type": "python",      "label": "Image Preprocessing",
+                 "config": {"script": "preprocess_derm.py", "resize": [224, 224]}},
+                {"id": "lesion",   "type": "pytorch_model","label": "EfficientNet Lesion Classifier",
+                 "config": {
+                     "model": "efficientnet-isic-2024",
+                     "task": "classification",
+                     "class_names": [
+                         "Melanoma", "Basal Cell Carcinoma", "Squamous Cell Carcinoma",
+                         "Benign Keratosis", "Melanocytic Nevus", "Vascular Lesion",
+                     ],
+                 }},
+                {"id": "xai",      "type": "captum",      "label": "GradCAM Visualisation",
+                 "config": {"method": "GradCAM"}},
+                {"id": "derm_note","type": "llm",         "label": "Dermatology Note (Claude)",
+                 "config": {
+                     "model": "claude-3-5-haiku-20241022",
+                     "system_prompt": (
+                         "You are a dermatology AI assistant providing clinical recommendations "
+                         "based on automated skin lesion analysis."
+                     ),
+                     "prompt": (
+                         "Based on these skin lesion classification results, generate a brief "
+                         "clinical note including lesion characterisation, ABCDE criteria "
+                         "considerations, and recommended next steps:"
+                     ),
+                     "template": "dermatology_report",
+                 }},
+            ],
+            "edges": [
+                {"source": "img_in",   "target": "preprocess"},
+                {"source": "preprocess","target": "lesion"},
+                {"source": "preprocess","target": "xai"},
+                {"source": "lesion",   "target": "derm_note"},
+                {"source": "xai",      "target": "derm_note"},
+            ],
+        },
         "nodes": [
-            {"node_id": "input_1", "type": "dicom_op", "label": "Dermoscopy Image", "position_x": 50, "position_y": 200,
-             "config": {"operation": "read", "formats": ["dicom", "jpeg"]}},
-            {"node_id": "preprocess_1", "type": "python", "label": "Image Preprocess", "position_x": 300, "position_y": 200,
-             "config": {"script": "preprocess_derm.py"}},
-            {"node_id": "inference_1", "type": "pytorch_model", "label": "Lesion Classifier", "position_x": 550, "position_y": 200,
-             "config": {"model": "efficientnet-isic", "task": "multi-class-classification"}},
-            {"node_id": "xai_1", "type": "captum", "label": "GradCAM", "position_x": 550, "position_y": 350,
-             "config": {"method": "GradCAM"}},
+            {"node_id": "img_in",   "type": "dicom_op",    "label": "Dermoscopy Image",          "position_x": 50,  "position_y": 200, "config": {}},
+            {"node_id": "preprocess","type": "python",     "label": "Image Preprocessing",        "position_x": 270, "position_y": 200, "config": {}},
+            {"node_id": "lesion",   "type": "pytorch_model","label": "Lesion Classifier",         "position_x": 490, "position_y": 130, "config": {}},
+            {"node_id": "xai",      "type": "captum",      "label": "GradCAM",                    "position_x": 490, "position_y": 290, "config": {}},
+            {"node_id": "derm_note","type": "llm",         "label": "Dermatology Note",           "position_x": 710, "position_y": 200, "config": {}},
         ],
         "edges": [
-            {"source": "input_1", "target": "preprocess_1"},
-            {"source": "preprocess_1", "target": "inference_1"},
-            {"source": "preprocess_1", "target": "xai_1"},
+            {"source": "img_in",   "target": "preprocess"},
+            {"source": "preprocess","target": "lesion"},
+            {"source": "preprocess","target": "xai"},
+            {"source": "lesion",   "target": "derm_note"},
+            {"source": "xai",      "target": "derm_note"},
+        ],
+    },
+
+    # ── 7. Sequential LLM Clinical Reasoning Chain (NEW) ─────────────────────
+    {
+        "name": "Sequential LLM Clinical Reasoning Chain",
+        "slug": "sequential-llm-clinical-reasoning-chain",
+        "description": (
+            "A three-stage sequential reasoning chain powered by Claude: "
+            "(1) symptom extraction → (2) differential diagnosis → (3) management plan. "
+            "Demonstrates multi-turn LLM chaining where each node builds on the previous output."
+        ),
+        "category": "cross_specialty",
+        "tags": ["LLM", "reasoning", "differential-diagnosis", "Claude", "chain"],
+        "labels": ["Published", "Open Source"],
+        "definition": {
+            "version": "1.0",
+            "nodes": [
+                {"id": "patient_in",   "type": "hl7_fhir", "label": "Patient Data (FHIR)",
+                 "config": {"resources": ["Patient", "Condition", "Observation"]}},
+                {"id": "llm_symptoms", "type": "llm",      "label": "Step 1 — Symptom Extraction (Claude)",
+                 "config": {
+                     "model": "claude-3-5-haiku-20241022",
+                     "system_prompt": (
+                         "You are a clinical AI assistant performing structured symptom extraction "
+                         "from patient data. Output a clear, itemised list of symptoms and relevant history."
+                     ),
+                     "prompt": (
+                         "Extract and categorise all key symptoms, their onset, severity, and "
+                         "relevant past medical history from the following patient data:"
+                     ),
+                     "template": "symptom_extraction",
+                 }},
+                {"id": "llm_differential", "type": "llm", "label": "Step 2 — Differential Diagnosis (Claude)",
+                 "config": {
+                     "model": "claude-3-5-haiku-20241022",
+                     "system_prompt": (
+                         "You are a senior physician AI assistant generating a ranked differential "
+                         "diagnosis list. Be evidence-based and concise."
+                     ),
+                     "prompt": (
+                         "Based on the extracted symptoms and history from the previous step, "
+                         "generate a ranked differential diagnosis list (top 4–5) with brief "
+                         "supporting evidence for each:"
+                     ),
+                     "template": "differential_diagnosis",
+                 }},
+                {"id": "llm_management", "type": "llm",  "label": "Step 3 — Management Plan (Claude)",
+                 "config": {
+                     "model": "claude-3-5-haiku-20241022",
+                     "system_prompt": (
+                         "You are a clinical AI assistant generating evidence-based management "
+                         "recommendations. Be practical and prioritise immediate actions."
+                     ),
+                     "prompt": (
+                         "Based on the differential diagnosis from the previous step, generate "
+                         "a structured management plan including immediate actions, investigations, "
+                         "and escalation criteria:"
+                     ),
+                     "template": "management_plan",
+                 }},
+            ],
+            "edges": [
+                {"source": "patient_in",      "target": "llm_symptoms"},
+                {"source": "llm_symptoms",    "target": "llm_differential"},
+                {"source": "llm_differential","target": "llm_management"},
+            ],
+        },
+        "nodes": [
+            {"node_id": "patient_in",      "type": "hl7_fhir","label": "Patient Data",           "position_x": 50,  "position_y": 200, "config": {}},
+            {"node_id": "llm_symptoms",    "type": "llm",     "label": "Symptom Extraction",     "position_x": 270, "position_y": 200, "config": {}},
+            {"node_id": "llm_differential","type": "llm",     "label": "Differential Diagnosis", "position_x": 490, "position_y": 200, "config": {}},
+            {"node_id": "llm_management",  "type": "llm",     "label": "Management Plan",        "position_x": 710, "position_y": 200, "config": {}},
+        ],
+        "edges": [
+            {"source": "patient_in",      "target": "llm_symptoms"},
+            {"source": "llm_symptoms",    "target": "llm_differential"},
+            {"source": "llm_differential","target": "llm_management"},
+        ],
+    },
+
+    # ── 8. Parallel Multi-Modal Diagnostic Synthesis (NEW) ───────────────────
+    {
+        "name": "Parallel Multi-Modal Diagnostic Synthesis",
+        "slug": "parallel-multi-modal-diagnostic-synthesis",
+        "description": (
+            "Demonstrates parallel execution: ECG classification (PyTorch) and vital signs "
+            "risk scoring (scikit-learn) run simultaneously, then Claude synthesises both "
+            "results into a unified clinical assessment."
+        ),
+        "category": "cardiology",
+        "tags": ["cardiology", "parallel", "multi-modal", "ECG", "vitals", "Claude"],
+        "labels": ["Published", "Peer-Reviewed"],
+        "definition": {
+            "version": "1.0",
+            "nodes": [
+                # Parallel branch A: ECG
+                {"id": "ecg_in",      "type": "dicom_op",    "label": "ECG Data Input",
+                 "config": {"operation": "read", "modality": "ECG"}},
+                {"id": "ecg_model",   "type": "pytorch_model","label": "ECG Classifier (parallel)",
+                 "config": {
+                     "model": "ecg-transformer-v1",
+                     "task": "classification",
+                     "class_names": [
+                         "Normal Sinus Rhythm", "Atrial Fibrillation", "ST Depression",
+                         "ST Elevation (STEMI)", "LBBB", "RBBB",
+                     ],
+                 }},
+                # Parallel branch B: Vitals
+                {"id": "vitals_in",   "type": "hl7_fhir",    "label": "Vital Signs (FHIR)",
+                 "config": {"resources": ["Observation"], "codes": ["heart-rate", "bp", "spo2"]}},
+                {"id": "vitals_risk", "type": "sklearn_model","label": "Vitals Risk Scorer (parallel)",
+                 "config": {
+                     "model_type": "gradient_boosting",
+                     "task": "classification",
+                     "class_names": ["Low Risk", "Moderate Risk", "High Risk", "Critical"],
+                     "features": ["heart_rate", "spo2", "bp_systolic", "resp_rate", "temp"],
+                 }},
+                # Synthesis
+                {"id": "synthesis",   "type": "llm",          "label": "Multi-Modal Synthesis (Claude)",
+                 "config": {
+                     "model": "claude-3-5-haiku-20241022",
+                     "system_prompt": (
+                         "You are a senior cardiology AI assistant synthesising multi-modal "
+                         "diagnostic data from parallel analysis streams."
+                     ),
+                     "prompt": (
+                         "Synthesise the concurrent ECG classification and vital signs risk "
+                         "assessment into a unified clinical picture. Highlight concordant "
+                         "findings, flag discordances, and recommend immediate clinical actions:"
+                     ),
+                     "template": "parallel_synthesis",
+                 }},
+            ],
+            "edges": [
+                {"source": "ecg_in",     "target": "ecg_model"},
+                {"source": "vitals_in",  "target": "vitals_risk"},
+                # Both parallel branches feed synthesis
+                {"source": "ecg_model",  "target": "synthesis"},
+                {"source": "vitals_risk","target": "synthesis"},
+            ],
+        },
+        "nodes": [
+            {"node_id": "ecg_in",     "type": "dicom_op",    "label": "ECG Data Input",       "position_x": 50,  "position_y": 100, "config": {}},
+            {"node_id": "ecg_model",  "type": "pytorch_model","label": "ECG Classifier",      "position_x": 270, "position_y": 100, "config": {}},
+            {"node_id": "vitals_in",  "type": "hl7_fhir",    "label": "Vital Signs",          "position_x": 50,  "position_y": 320, "config": {}},
+            {"node_id": "vitals_risk","type": "sklearn_model","label": "Vitals Risk Scorer",  "position_x": 270, "position_y": 320, "config": {}},
+            {"node_id": "synthesis",  "type": "llm",         "label": "Claude Synthesis",     "position_x": 490, "position_y": 200, "config": {}},
+        ],
+        "edges": [
+            {"source": "ecg_in",    "target": "ecg_model"},
+            {"source": "vitals_in", "target": "vitals_risk"},
+            {"source": "ecg_model", "target": "synthesis"},
+            {"source": "vitals_risk","target": "synthesis"},
         ],
     },
 ]
+
+
 
 
 async def seed():
     await init_db()
 
     async with async_session() as session:
+        # ── Truncate all tables in dependency order to allow re-seeding ──────
+        from sqlalchemy import text
+        for tbl in [
+            "stars", "reviews", "marketplace_listings", "executions",
+            "workflow_edges", "workflow_nodes", "workflows",
+            "departments", "users", "institutions",
+        ]:
+            await session.execute(text(f"DELETE FROM {tbl}"))
+        await session.flush()
+        print("Cleared existing data.")
+
         # Create institution
         institution = Institution(
             name="City General Hospital",
@@ -248,6 +644,7 @@ async def seed():
                 category=wf_data["category"],
                 tags=wf_data["tags"],
                 labels=wf_data["labels"],
+                definition=wf_data.get("definition"),
                 status=WorkflowStatus.PUBLISHED,
                 visibility=WorkflowVisibility.PUBLIC,
                 version="1.0.0",

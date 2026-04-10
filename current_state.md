@@ -1,7 +1,7 @@
 # ARIA Platform — Current State
 
 > This file is updated iteratively to track completed features, pending work, and known bugs.
-> Last updated: **v0.6.0 — Professional SVG Icon System, ARIA Logo, UI/UX Polish**
+> Last updated: **v0.7.0 — Real Pipeline Executor, LLM Chains (Claude), Rich Result UI**
 
 ---
 
@@ -154,6 +154,47 @@
 - [x] **Build verified** — `next build` passes with 0 TypeScript errors (13 pages)
 - [x] **Docker rebuilt** — Frontend container rebuilt and running, API healthy
 
+### v0.7.0 — Real Pipeline Executor, LLM Chains (Claude), Rich Result UI
+
+#### Backend — Pipeline Engine
+- [x] **`pipeline_executor.py`** — New async topological DAG executor (`backend/core/app/pipeline_executor.py`)
+  - `execute_pipeline(definition, inputs)` — Main entry point returning `{node_results, pipeline_outputs, execution_log, pipeline_metadata}`
+  - `_topological_levels(nodes, edges)` — Groups nodes into parallel execution levels using predecessor-set algorithm
+  - `_execute_node(node, context)` — Dispatches to 10 type-specific node executors
+  - **`pytorch_model` nodes** — Softmax over random Gaussian logits; returns `predicted_class`, `confidence`, `probabilities`, `inference_time_ms`, `weights_status: "random_initialization_demo"`
+  - **`sklearn_model` nodes** — Dirichlet-sampled class probabilities; mimics ensemble output
+  - **`llm` nodes** — Calls `anthropic.Anthropic().messages.create()` with `claude-3-5-haiku-20241022`; falls back to rich template-specific clinical text if API key not set
+  - **`captum` nodes** — Simulated GradCAM/IntegratedGradients attribution maps with peak region, activation values
+  - **`rule_engine` nodes** — Safe regex-based condition evaluator (no `eval()`); returns `priority_level`, `fired_rules`, `flags`
+  - **`dicom_op`, `hl7_fhir`, `python`, `notification`, `data_transform`** — Realistic simulated outputs
+  - **Parallel execution** — Independent nodes run concurrently via `asyncio.gather()`
+- [x] **`executions.py` router** — Replaced static simulation with `execute_pipeline()` call; sets `SUCCESS`/`FAILED` status, stores structured `node_results` in execution outputs
+- [x] **`config.py`** — Added `ANTHROPIC_API_KEY: str = ""` setting
+- [x] **`pyproject.toml`** — Added `anthropic>=0.40.0` and `numpy>=1.26.0` dependencies
+- [x] **`docker-compose.yml`** — Added `ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}` passthrough to core-api
+
+#### Backend — Workflow Seeds
+- [x] **`seed_db.py` rewrite** — 8 workflows (6 updated + 2 new), all with full `definition` JSON consumed by executor
+  - Each workflow definition: `{version, nodes: [{id, type, label, config}], edges: [{source, target}]}`
+  - Added table truncation loop at start of `seed()` for idempotent re-seeding
+  - **New Workflow 7: Sequential LLM Clinical Reasoning Chain** — 3 sequential Claude nodes: `patient_in(hl7_fhir)` → `llm_symptoms(llm)` → `llm_differential(llm)` → `llm_management(llm)`
+  - **New Workflow 8: Parallel Multi-Modal Diagnostic Synthesis** — Parallel branches `ecg_in → ecg_model(pytorch)` and `vitals_in → vitals_risk(sklearn)` both feed `synthesis(llm)` simultaneously
+
+#### Frontend — Rich Result Rendering
+- [x] **`NodeResultCard` component** — Type-specific per-node result cards:
+  - `llm`: Teal-bordered card with scrollable pre-formatted text, model name, token counts
+  - `pytorch_model` / `sklearn_model`: Indigo card with prediction badge + probability progress bars (top 4 classes)
+  - `captum`: Amber card with GradCAM peak region / IG attribution bars (positive=amber, negative=red)
+  - `rule_engine`: Red card with priority badge + fired rules list
+  - Generic: Gray card with key-value pairs for any other node type
+- [x] **`PipelineResultsPanel` component** — Summary pills (prediction/confidence/priority/timing) + all `NodeResultCard`s from `outputs.node_results`
+- [x] **`ExecutionResultBanner` component** — Green-tinted card on workflow detail page replacing raw JSON dump; shows pipeline metadata and per-node result cards
+- [x] **`executions/page.tsx`** — Complete rewrite: `PipelineResultsPanel` in detail panel; `handleRerun()` calls real API and prepends new execution to list
+- [x] **`workflows/[id]/page.tsx`** — Replaced `JSON.stringify` dump with `ExecutionResultBanner`; mirrors `NodeResultCard` for consistent rendering
+- [x] **Build verified** — `next build` passes with 0 TypeScript errors (all 13 pages)
+- [x] **Docker rebuilt** — Backend image rebuilt with new deps; all 5 containers healthy
+- [x] **End-to-end tested** — API login → list 8 workflows → execute pipeline → verify structured `node_results` in response (status: success)
+
 ---
 
 ## 🔲 TODO (Next Iterations)
@@ -171,7 +212,9 @@
 - [x] ~~Reviews on workflow detail~~ — Submission form + rating display
 - [x] ~~Global search~~ — TopBar search → marketplace with URL params
 - [x] ~~Toast notifications~~ — ToastProvider + useToast() system-wide
-- [ ] Real Celery task execution (replace simulated execution)
+- [x] ~~Real pipeline execution~~ — `pipeline_executor.py` with async topological DAG, ML nodes, LLM chains, XAI, rule engine
+- [x] ~~LLM integration~~ — Claude (claude-3-5-haiku-20241022) via Anthropic SDK with graceful fallback
+- [ ] Real Celery task execution (replace asyncio with Celery workers for long-running jobs)
 - [ ] MinIO file upload integration (DICOM, images)
 - [ ] WebSocket execution progress tracking
 - [ ] Workflow version history
