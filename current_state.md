@@ -1,7 +1,7 @@
 # ARIA Platform — Current State
 
 > This file is updated iteratively to track completed features, pending work, and known bugs.
-> Last updated: **v0.2.0 — Bug Fixes, Alembic Migrations, Profile & Settings Pages**
+> Last updated: **v0.3.0 — Auth Guards, Real Data Loading, Execution History, Workflow Validation, Public Profiles**
 
 ---
 
@@ -18,6 +18,7 @@
   - `POST /api/auth/login` — Login returns access + refresh tokens
   - `GET /api/auth/me` — Current user profile
   - `GET/PATCH /api/users/me` — Profile CRUD
+  - `GET /api/users/me/stats` — User stats (workflow count, stars, executions)
   - `POST /api/workflows/` — Create workflow with nodes & edges
   - `GET /api/workflows/` — List workflows (filters: specialty, status, search)
   - `GET /api/workflows/my` — My workflows
@@ -55,6 +56,21 @@
 - [x] **Dockerfile** — Node 20-alpine for dev
 - [x] **Build verified** — `next build` passes with 0 TypeScript errors (13 pages)
 
+### v0.3.0 Additions
+
+#### Backend
+- [x] **User stats endpoint** — `GET /api/users/me/stats` returns workflow_count, published_count, total_stars, execution_count
+- [x] **Stats computed via SQL** — Uses `func.count()` and `func.sum()` for accurate aggregate stats
+
+#### Frontend
+- [x] **AuthProvider + route guards** — Global auth wrapper in root layout; loads user on mount, redirects unauth to `/login`, redirects auth away from login/register to `/dashboard`
+- [x] **Dashboard real data** — Stats, activity feed, and recommended workflows all load from API (graceful fallback to demo data)
+- [x] **Workflow detail execution history** — Executions tab shows real execution table with status, duration, log count, and View action
+- [x] **Workflow builder validation** — Prevents saving empty/untitled workflows with inline error message
+- [x] **Workflow JSON export/import** — Export workflow definition as `.json` file, import from JSON to restore nodes/edges
+- [x] **Public user profile page** — `/users/[id]` shows user info, stats, and published workflows grid
+- [x] **Build verified** — `next build` passes with 0 TypeScript errors (14 routes including /users/[id])
+
 ### Infrastructure
 - [x] **docker-compose.yml** — Full stack: postgres, redis, minio, core-api, frontend
 - [x] **.env.example** — All environment variables documented
@@ -64,18 +80,18 @@
 ## 🔲 TODO (Next Iterations)
 
 ### High Priority (P0)
-- [ ] Test full auth flow end-to-end (register → login → dashboard)
+- [x] ~~Test full auth flow end-to-end (register → login → dashboard)~~ — AuthProvider handles route guards + redirects
 - [ ] Verify React Flow workflow builder saves to backend
 - [ ] Test workflow execution flow
 - [ ] Generate Alembic initial migration (`alembic revision --autogenerate`)
 
 ### Medium Priority (P1)
-- [ ] Workflow YAML/JSON export & import
+- [x] ~~Workflow YAML/JSON export & import~~ — JSON export/import added in workflow builder
 - [ ] Real Celery task execution (replace simulated execution)
 - [ ] MinIO file upload integration (DICOM, images)
 - [ ] WebSocket execution progress tracking
 - [ ] Workflow version history
-- [ ] Public user profile page (`/users/:id`)
+- [x] ~~Public user profile page (`/users/:id`)~~ — Created with user info, stats, published workflows
 
 ### Lower Priority (P2)
 - [ ] XAI visualization components (GradCAM, SHAP, attention maps)

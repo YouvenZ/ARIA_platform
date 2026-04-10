@@ -76,6 +76,7 @@ export default function WorkflowBuilderPage() {
   const [selectedNode, setSelectedNode] = useState<Node | null>(null);
   const [showYaml, setShowYaml] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [validationError, setValidationError] = useState<string | null>(null);
 
   const onConnect = useCallback(
     (params: Connection) => setEdges((eds) => addEdge(params, eds)),
@@ -144,6 +145,17 @@ export default function WorkflowBuilderPage() {
   };
 
   const handleSave = async () => {
+    // Validate workflow before saving
+    setValidationError(null);
+    if (!workflowName.trim() || workflowName.trim() === "Untitled Workflow") {
+      setValidationError("Please give your workflow a name.");
+      return;
+    }
+    if (nodes.length === 0) {
+      setValidationError("Add at least one node to your workflow before saving.");
+      return;
+    }
+
     setSaving(true);
     try {
       const wfNodes = nodes.map((n) => ({
@@ -174,6 +186,59 @@ export default function WorkflowBuilderPage() {
     }
   };
 
+  const handleExportJSON = () => {
+    const data = generateYAML();
+    const blob = new Blob([data], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${workflowName.replace(/\s+/g, "_").toLowerCase()}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImportJSON = () => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = ".json";
+    input.onchange = async (e) => {
+      const file = (e.target as HTMLInputElement).files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        const wf = parsed.workflow || parsed;
+        if (wf.name) setWorkflowName(wf.name);
+        if (wf.description) setWorkflowDesc(wf.description);
+        if (wf.nodes && Array.isArray(wf.nodes)) {
+          const importedNodes: Node[] = wf.nodes.map((n: any, i: number) => ({
+            id: n.id || `node_${++nodeIdCounter}`,
+            type: "workflowNode",
+            position: { x: n.position_x ?? i * 200, y: n.position_y ?? 100 },
+            data: {
+              label: n.label || n.id,
+              nodeType: n.type,
+              config: n.config || {},
+            },
+          }));
+          setNodes(importedNodes);
+        }
+        if (wf.edges && Array.isArray(wf.edges)) {
+          const importedEdges: Edge[] = wf.edges.map((e: any, i: number) => ({
+            id: `edge_import_${i}`,
+            source: e.source || e.source_node_id,
+            target: e.target || e.target_node_id,
+          }));
+          setEdges(importedEdges);
+        }
+        setValidationError(null);
+      } catch {
+        alert("Invalid JSON file.");
+      }
+    };
+    input.click();
+  };
+
   return (
     <AppLayout>
       {/* Toolbar */}
@@ -182,12 +247,18 @@ export default function WorkflowBuilderPage() {
           <input
             type="text"
             value={workflowName}
-            onChange={(e) => setWorkflowName(e.target.value)}
+            onChange={(e) => { setWorkflowName(e.target.value); setValidationError(null); }}
             className="text-xl font-heading font-bold text-gray-900 bg-transparent border-none outline-none focus:ring-0 p-0"
           />
           <Badge variant="warning">Draft</Badge>
         </div>
         <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={handleImportJSON}>
+            📥 Import
+          </Button>
+          <Button variant="outline" size="sm" onClick={handleExportJSON}>
+            📤 Export
+          </Button>
           <Button
             variant="outline"
             size="sm"
@@ -200,6 +271,13 @@ export default function WorkflowBuilderPage() {
           </Button>
         </div>
       </div>
+
+      {/* Validation Error */}
+      {validationError && (
+        <div className="mb-4 rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">
+          {validationError}
+        </div>
+      )}
 
       <div className="flex gap-4 h-[calc(100vh-200px)]">
         {/* Node Palette */}

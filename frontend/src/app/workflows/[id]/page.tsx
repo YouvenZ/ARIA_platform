@@ -5,7 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { AppLayout } from "@/components/shared/layout";
 import { Button, Card, CardContent, Badge, Spinner } from "@/components/ui";
 import { api } from "@/lib/api";
-import { SPECIALTY_ICONS, formatDate, NODE_TYPE_COLORS } from "@/lib/utils";
+import { SPECIALTY_ICONS, formatDate, timeAgo, NODE_TYPE_COLORS } from "@/lib/utils";
 
 export default function WorkflowDetailPage() {
   const { id } = useParams();
@@ -15,6 +15,8 @@ export default function WorkflowDetailPage() {
   const [executing, setExecuting] = useState(false);
   const [executionResult, setExecutionResult] = useState<any>(null);
   const [activeTab, setActiveTab] = useState("overview");
+  const [executions, setExecutions] = useState<any[]>([]);
+  const [loadingExecs, setLoadingExecs] = useState(false);
 
   useEffect(() => {
     api
@@ -23,6 +25,18 @@ export default function WorkflowDetailPage() {
       .catch(() => router.push("/workflows"))
       .finally(() => setLoading(false));
   }, [id, router]);
+
+  // Load executions when the tab is active or after a new execution
+  useEffect(() => {
+    if (activeTab === "executions" || executionResult) {
+      setLoadingExecs(true);
+      api
+        .listExecutions({ workflow_id: id as string })
+        .then(setExecutions)
+        .catch(() => {})
+        .finally(() => setLoadingExecs(false));
+    }
+  }, [id, activeTab, executionResult]);
 
   const handleExecute = async () => {
     setExecuting(true);
@@ -271,9 +285,81 @@ export default function WorkflowDetailPage() {
             <h3 className="font-heading font-semibold text-gray-900 mb-4">
               Execution History
             </h3>
-            <p className="text-sm text-gray-500">
-              Run the workflow to see execution history here.
-            </p>
+            {loadingExecs ? (
+              <div className="flex justify-center py-8">
+                <Spinner className="h-6 w-6" />
+              </div>
+            ) : executions.length === 0 ? (
+              <p className="text-sm text-gray-500">
+                No executions yet. Click &quot;Run Workflow&quot; to execute this workflow.
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-gray-200 text-left text-xs font-medium text-gray-500 uppercase">
+                      <th className="pb-3 pr-4">Status</th>
+                      <th className="pb-3 pr-4">Started</th>
+                      <th className="pb-3 pr-4">Duration</th>
+                      <th className="pb-3 pr-4">Logs</th>
+                      <th className="pb-3">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {executions.map((exec) => {
+                      const duration =
+                        exec.started_at && exec.completed_at
+                          ? `${((new Date(exec.completed_at).getTime() - new Date(exec.started_at).getTime()) / 1000).toFixed(1)}s`
+                          : "—";
+                      return (
+                        <tr key={exec.id} className="border-b border-gray-50">
+                          <td className="py-3 pr-4">
+                            <Badge
+                              variant={
+                                exec.status === "success"
+                                  ? "success"
+                                  : exec.status === "failed"
+                                  ? "danger"
+                                  : exec.status === "running"
+                                  ? "primary"
+                                  : "warning"
+                              }
+                            >
+                              {exec.status}
+                            </Badge>
+                          </td>
+                          <td className="py-3 pr-4 text-gray-600">
+                            {exec.started_at ? timeAgo(exec.started_at) : "Queued"}
+                          </td>
+                          <td className="py-3 pr-4 text-gray-600">{duration}</td>
+                          <td className="py-3 pr-4">
+                            {exec.logs && exec.logs.length > 0 ? (
+                              <span className="text-xs text-gray-500">
+                                {exec.logs.length} entries
+                              </span>
+                            ) : (
+                              <span className="text-xs text-gray-400">—</span>
+                            )}
+                          </td>
+                          <td className="py-3">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                setExecutionResult(exec);
+                                setActiveTab("overview");
+                              }}
+                            >
+                              View
+                            </Button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </CardContent>
         </Card>
       )}

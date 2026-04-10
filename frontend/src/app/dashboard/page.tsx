@@ -101,31 +101,50 @@ function WorkflowCard({ workflow }: { workflow: any }) {
 }
 
 export default function DashboardPage() {
-  const { user, isLoading, loadUser } = useAuthStore();
+  const { user } = useAuthStore();
   const [workflows, setWorkflows] = useState<any[]>(DEMO_RECOMMENDED);
+  const [myWorkflows, setMyWorkflows] = useState<any[]>([]);
+  const [executions, setExecutions] = useState<any[]>([]);
+  const [recentActivity, setRecentActivity] = useState<any[]>(RECENT_ACTIVITY);
 
   useEffect(() => {
-    loadUser();
-  }, [loadUser]);
-
-  useEffect(() => {
+    // Load recommended / public workflows
     api
       .listWorkflows()
       .then((data) => {
         if (data && data.length > 0) setWorkflows(data);
       })
-      .catch(() => {
-        // Use demo data
-      });
+      .catch(() => {});
+
+    // Load user's own workflows for stats
+    api
+      .getMyWorkflows()
+      .then((data) => {
+        if (data) setMyWorkflows(data);
+      })
+      .catch(() => {});
+
+    // Load recent executions
+    api
+      .listExecutions()
+      .then((data) => {
+        if (data && data.length > 0) {
+          setExecutions(data);
+          // Build activity feed from real executions
+          const execActivity = data.slice(0, 4).map((ex: any) => ({
+            type: "execution",
+            message: `Workflow execution ${ex.status === "SUCCESS" ? "completed successfully" : ex.status}`,
+            time: ex.completed_at || ex.started_at || ex.created_at,
+            status: ex.status === "SUCCESS" ? "success" : "info",
+          }));
+          if (execActivity.length > 0) setRecentActivity(execActivity);
+        }
+      })
+      .catch(() => {});
   }, []);
 
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <Spinner className="h-8 w-8" />
-      </div>
-    );
-  }
+  const totalExecs = executions.length || 0;
+  const totalStars = myWorkflows.reduce((sum, w) => sum + (w.star_count || 0), 0);
 
   const greeting =
     new Date().getHours() < 12
@@ -163,10 +182,10 @@ export default function DashboardPage() {
       {/* Quick Stats */}
       <div className="grid grid-cols-4 gap-4 mb-8">
         {[
-          { label: "My Workflows", value: "3", icon: "⚡", color: "bg-blue-50 text-blue-700" },
-          { label: "Executions Today", value: "12", icon: "▶️", color: "bg-green-50 text-green-700" },
-          { label: "Pending Reviews", value: "2", icon: "📝", color: "bg-amber-50 text-amber-700" },
-          { label: "Marketplace Stars", value: "142", icon: "⭐", color: "bg-purple-50 text-purple-700" },
+          { label: "My Workflows", value: String(myWorkflows.length), icon: "⚡", color: "bg-blue-50 text-blue-700" },
+          { label: "Executions", value: String(totalExecs), icon: "▶️", color: "bg-green-50 text-green-700" },
+          { label: "Published", value: String(myWorkflows.filter((w) => w.status === "published").length), icon: "📝", color: "bg-amber-50 text-amber-700" },
+          { label: "Stars Received", value: String(totalStars), icon: "⭐", color: "bg-purple-50 text-purple-700" },
         ].map((stat) => (
           <Card key={stat.label}>
             <CardContent className="p-4 flex items-center gap-4">
@@ -207,7 +226,7 @@ export default function DashboardPage() {
           </h2>
           <Card>
             <CardContent className="p-0">
-              {RECENT_ACTIVITY.map((activity, i) => (
+              {recentActivity.map((activity, i) => (
                 <div
                   key={i}
                   className="flex items-start gap-3 p-4 border-b border-gray-50 last:border-0"
@@ -219,7 +238,11 @@ export default function DashboardPage() {
                   />
                   <div>
                     <p className="text-sm text-gray-700">{activity.message}</p>
-                    <p className="text-xs text-gray-400 mt-0.5">{activity.time}</p>
+                    <p className="text-xs text-gray-400 mt-0.5">
+                      {activity.time && activity.time.includes("T")
+                        ? timeAgo(activity.time)
+                        : activity.time}
+                    </p>
                   </div>
                 </div>
               ))}

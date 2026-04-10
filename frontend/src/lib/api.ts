@@ -101,6 +101,15 @@ class ApiClient {
     });
   }
 
+  async getMyStats() {
+    return this.request<{
+      workflow_count: number;
+      published_count: number;
+      total_stars: number;
+      execution_count: number;
+    }>("/api/users/me/stats");
+  }
+
   // Workflows
   async listWorkflows(params?: {
     category?: string;
