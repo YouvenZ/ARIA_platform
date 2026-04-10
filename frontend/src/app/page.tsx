@@ -2,31 +2,43 @@
 
 import Link from "next/link";
 import { Button, Badge } from "@/components/ui";
+import { AriaLogo } from "@/components/icons/aria-logo";
+import {
+  RadiologyIcon,
+  PathologyIcon,
+  OphthalmologyIcon,
+  CardiologyIcon,
+  EmergencyIcon,
+  NursingIcon,
+  BuildIcon,
+  ShareIcon,
+  AutomateIcon,
+} from "@/components/icons";
 
 const SPECIALTIES = [
-  { name: "Radiology", icon: "🔬", workflows: 12, desc: "AI-assisted imaging analysis" },
-  { name: "Pathology", icon: "🧬", workflows: 8, desc: "Digital slide analysis pipelines" },
-  { name: "Ophthalmology", icon: "👁️", workflows: 6, desc: "Retinal screening & OCT analysis" },
-  { name: "Cardiology", icon: "❤️", workflows: 7, desc: "ECG & echo interpretation" },
-  { name: "Emergency", icon: "🚨", workflows: 5, desc: "Triage & early warning systems" },
-  { name: "Nursing", icon: "💊", workflows: 6, desc: "Care workflows & assessments" },
+  { name: "Radiology", Icon: RadiologyIcon, workflows: 12, desc: "AI-assisted imaging analysis" },
+  { name: "Pathology", Icon: PathologyIcon, workflows: 8, desc: "Digital slide analysis pipelines" },
+  { name: "Ophthalmology", Icon: OphthalmologyIcon, workflows: 6, desc: "Retinal screening & OCT analysis" },
+  { name: "Cardiology", Icon: CardiologyIcon, workflows: 7, desc: "ECG & echo interpretation" },
+  { name: "Emergency", Icon: EmergencyIcon, workflows: 5, desc: "Triage & early warning systems" },
+  { name: "Nursing", Icon: NursingIcon, workflows: 6, desc: "Care workflows & assessments" },
 ];
 
 const FEATURES = [
   {
     title: "Build",
     desc: "Create AI workflows visually or describe them in plain text. No coding required.",
-    icon: "⚡",
+    Icon: BuildIcon,
   },
   {
     title: "Share",
     desc: "Publish to the marketplace. Collaborate with peers. Fork and customize.",
-    icon: "🤝",
+    Icon: ShareIcon,
   },
   {
     title: "Automate",
     desc: "Schedule workflows, trigger on events, integrate with PACS & EHR systems.",
-    icon: "🔄",
+    Icon: AutomateIcon,
   },
 ];
 
@@ -37,9 +49,7 @@ export default function LandingPage() {
       <nav className="border-b border-gray-100 bg-white/95 backdrop-blur sticky top-0 z-50">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-white font-heading font-bold text-lg">
-              A
-            </div>
+            <AriaLogo size={32} variant="mark" />
             <span className="font-heading font-bold text-xl text-gray-900">ARIA</span>
           </div>
           <div className="flex items-center gap-6">
@@ -115,7 +125,9 @@ export default function LandingPage() {
                 key={feature.title}
                 className="rounded-xl border border-gray-200 p-8 text-center hover:shadow-lg transition-shadow"
               >
-                <div className="text-4xl mb-4">{feature.icon}</div>
+                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-xl bg-primary/10 text-primary mb-5">
+                  <feature.Icon size={28} />
+                </div>
                 <h3 className="font-heading text-xl font-semibold text-gray-900">
                   {feature.title}
                 </h3>
@@ -143,7 +155,9 @@ export default function LandingPage() {
                 key={spec.name}
                 className="flex items-start gap-4 rounded-xl bg-white border border-gray-200 p-6 hover:shadow-md transition-shadow"
               >
-                <div className="text-3xl">{spec.icon}</div>
+                <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary shrink-0">
+                  <spec.Icon size={22} />
+                </div>
                 <div>
                   <h3 className="font-heading font-semibold text-gray-900">{spec.name}</h3>
                   <p className="text-sm text-gray-500 mt-1">{spec.desc}</p>
@@ -205,9 +219,7 @@ export default function LandingPage() {
         <div className="mx-auto max-w-7xl px-6">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-white font-heading font-bold">
-                A
-              </div>
+              <AriaLogo size={28} variant="mark" />
               <span className="font-heading font-semibold text-gray-900">ARIA</span>
             </div>
             <p className="text-sm text-gray-500">

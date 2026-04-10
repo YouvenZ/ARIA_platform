@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuthStore } from "@/stores/auth";
 import { Spinner } from "@/components/ui";
+import { AriaLogo } from "@/components/icons/aria-logo";
 
 // Routes that don't require authentication
 const PUBLIC_ROUTES = ["/", "/login", "/register"];
@@ -46,9 +47,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-gray-50">
         <div className="text-center">
-          <div className="flex h-12 w-12 mx-auto items-center justify-center rounded-xl bg-primary text-white font-heading font-bold text-xl mb-4">
-            A
-          </div>
+          <AriaLogo size={44} variant="mark" className="mx-auto mb-4" />
           <Spinner className="h-6 w-6 mx-auto" />
           <p className="text-sm text-gray-400 mt-3">Loading ARIA...</p>
         </div>

@@ -6,7 +6,16 @@ import { useAuthStore } from "@/stores/auth";
 import { AppLayout } from "@/components/shared/layout";
 import { Button, Card, CardContent, Badge, Spinner } from "@/components/ui";
 import { api } from "@/lib/api";
-import { SPECIALTY_ICONS, timeAgo } from "@/lib/utils";
+import { timeAgo } from "@/lib/utils";
+import {
+  WorkflowIcon,
+  ExecutionIcon,
+  PublishIcon,
+  StarFilledIcon,
+  StarIcon,
+  ForkIcon,
+  SpecialtyIcon,
+} from "@/components/icons";
 
 // Demo data for when API is not connected
 const DEMO_RECOMMENDED = [
@@ -69,12 +78,12 @@ function WorkflowCard({ workflow }: { workflow: any }) {
       <CardContent className="p-5">
         <div className="flex items-start justify-between mb-3">
           <div className="flex items-center gap-2">
-            <span className="text-lg">{SPECIALTY_ICONS[workflow.category] || "🔗"}</span>
+            <SpecialtyIcon specialty={workflow.category} size={18} className="text-primary" />
             <Badge variant="primary">{workflow.category}</Badge>
           </div>
           <div className="flex items-center gap-3 text-xs text-gray-400">
-            <span>⭐ {workflow.star_count}</span>
-            <span>🔄 {workflow.fork_count}</span>
+            <span className="flex items-center gap-1"><StarIcon size={12} /> {workflow.star_count}</span>
+            <span className="flex items-center gap-1"><ForkIcon size={12} /> {workflow.fork_count}</span>
           </div>
         </div>
         <h3 className="font-heading font-semibold text-gray-900 mb-1">{workflow.name}</h3>
@@ -158,7 +167,7 @@ export default function DashboardPage() {
       {/* Welcome Card */}
       <div className="mb-8 rounded-xl bg-gradient-to-r from-primary to-blue-700 p-8 text-white">
         <h1 className="font-heading text-2xl font-bold">
-          {greeting}, {user?.full_name || "Doctor"} 👋
+          {greeting}, {user?.full_name || "Doctor"}
         </h1>
         <p className="mt-1 text-blue-100 text-sm">
           {user?.specialty
@@ -182,14 +191,16 @@ export default function DashboardPage() {
       {/* Quick Stats */}
       <div className="grid grid-cols-4 gap-4 mb-8">
         {[
-          { label: "My Workflows", value: String(myWorkflows.length), icon: "⚡", color: "bg-blue-50 text-blue-700" },
-          { label: "Executions", value: String(totalExecs), icon: "▶️", color: "bg-green-50 text-green-700" },
-          { label: "Published", value: String(myWorkflows.filter((w) => w.status === "published").length), icon: "📝", color: "bg-amber-50 text-amber-700" },
-          { label: "Stars Received", value: String(totalStars), icon: "⭐", color: "bg-purple-50 text-purple-700" },
+          { label: "My Workflows", value: String(myWorkflows.length), Icon: WorkflowIcon, color: "bg-blue-50 text-blue-700" },
+          { label: "Executions", value: String(totalExecs), Icon: ExecutionIcon, color: "bg-green-50 text-green-700" },
+          { label: "Published", value: String(myWorkflows.filter((w) => w.status === "published").length), Icon: PublishIcon, color: "bg-amber-50 text-amber-700" },
+          { label: "Stars Received", value: String(totalStars), Icon: StarFilledIcon, color: "bg-purple-50 text-purple-700" },
         ].map((stat) => (
           <Card key={stat.label}>
             <CardContent className="p-4 flex items-center gap-4">
-              <div className={`rounded-lg p-2.5 text-lg ${stat.color}`}>{stat.icon}</div>
+              <div className={`rounded-lg p-2.5 ${stat.color}`}>
+                <stat.Icon size={22} />
+              </div>
               <div>
                 <p className="text-2xl font-bold text-gray-900 font-heading">{stat.value}</p>
                 <p className="text-xs text-gray-500">{stat.label}</p>
@@ -265,7 +276,7 @@ export default function DashboardPage() {
                   className="flex items-center justify-between p-4 border-b border-gray-50 last:border-0"
                 >
                   <div className="flex items-center gap-2">
-                    <span className="text-sm">{SPECIALTY_ICONS[item.cat] || "🔗"}</span>
+                    <SpecialtyIcon specialty={item.cat} size={16} className="text-primary" />
                     <span className="text-sm font-medium text-gray-700">{item.name}</span>
                   </div>
                   <span className="text-xs text-gray-400">{item.runs} runs</span>

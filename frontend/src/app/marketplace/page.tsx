@@ -6,7 +6,13 @@ import { useSearchParams } from "next/navigation";
 import { AppLayout } from "@/components/shared/layout";
 import { Button, Card, CardContent, Badge, Input, Spinner, EmptyState } from "@/components/ui";
 import { api } from "@/lib/api";
-import { SPECIALTY_ICONS } from "@/lib/utils";
+import {
+  SpecialtyIcon,
+  StarFilledIcon,
+  VerifiedIcon,
+  DownloadIcon,
+  ExecutionIcon,
+} from "@/components/icons";
 
 const CATEGORIES = [
   { value: "", label: "All Specialties" },
@@ -195,9 +201,7 @@ function ListingCard({ listing }: { listing: any }) {
         {/* Header */}
         <div className="flex items-start justify-between mb-3">
           <div className="flex items-center gap-2">
-            <span className="text-xl">
-              {SPECIALTY_ICONS[wf.category] || "🔗"}
-            </span>
+            <SpecialtyIcon specialty={wf.category} size={20} className="text-primary" />
             <Badge variant="primary" className="text-[10px]">
               {wf.category?.replace("_", " ")}
             </Badge>
@@ -246,13 +250,13 @@ function ListingCard({ listing }: { listing: any }) {
             <span className="text-xs text-gray-600">
               {wf.author?.full_name}
               {wf.author?.developer_badge && (
-                <span className="ml-1 text-primary" title="Verified Developer">✓</span>
+                <VerifiedIcon size={14} className="ml-1 text-primary inline-block" />
               )}
             </span>
           </div>
           <div className="flex items-center gap-3 text-xs text-gray-400">
-            <span>⬇ {listing.downloads}</span>
-            <span>▶ {wf.execution_count}</span>
+            <span className="flex items-center gap-1"><DownloadIcon size={12} /> {listing.downloads}</span>
+            <span className="flex items-center gap-1"><ExecutionIcon size={12} /> {wf.execution_count}</span>
           </div>
         </div>
       </CardContent>
@@ -344,7 +348,7 @@ export default function MarketplacePage() {
                   : "bg-gray-100 text-gray-600 hover:bg-gray-200"
               }`}
             >
-              {cat.value ? SPECIALTY_ICONS[cat.value] + " " : ""}
+              {cat.value ? <SpecialtyIcon specialty={cat.value} size={14} className="inline mr-1" /> : null}
               {cat.label}
             </button>
           ))}

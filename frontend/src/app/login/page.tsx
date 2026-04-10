@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuthStore } from "@/stores/auth";
 import { Button, Input, Card } from "@/components/ui";
+import { AriaLogo } from "@/components/icons/aria-logo";
+import { CheckIcon } from "@/components/icons";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -34,9 +36,7 @@ export default function LoginPage() {
       <div className="hidden lg:flex lg:flex-1 bg-primary items-center justify-center p-12">
         <div className="max-w-md text-white">
           <div className="flex items-center gap-3 mb-8">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/20 font-heading font-bold text-2xl">
-              A
-            </div>
+            <AriaLogo size={44} variant="mark" theme="white" />
             <span className="font-heading font-bold text-3xl">ARIA</span>
           </div>
           <h2 className="font-heading text-2xl font-bold mb-4">
@@ -49,8 +49,8 @@ export default function LoginPage() {
           </p>
           <div className="mt-8 grid grid-cols-2 gap-4">
             {["DICOM", "HL7 FHIR", "PACS", "XAI"].map((std) => (
-              <div key={std} className="rounded-lg bg-white/10 px-3 py-2 text-sm text-blue-100">
-                ✓ {std} Support
+              <div key={std} className="rounded-lg bg-white/10 px-3 py-2 text-sm text-blue-100 flex items-center gap-2">
+                <CheckIcon size={14} className="text-white" /> {std} Support
               </div>
             ))}
           </div>

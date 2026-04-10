@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuthStore } from "@/stores/auth";
 import { Button, Input, Select, Card } from "@/components/ui";
+import { AriaLogo } from "@/components/icons/aria-logo";
+import { CheckIcon } from "@/components/icons";
 
 const ROLES = [
   { value: "clinician", label: "Clinician / Doctor" },
@@ -68,9 +70,7 @@ export default function RegisterPage() {
       <div className="hidden lg:flex lg:flex-1 bg-accent items-center justify-center p-12">
         <div className="max-w-md text-white">
           <div className="flex items-center gap-3 mb-8">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/20 font-heading font-bold text-2xl">
-              A
-            </div>
+            <AriaLogo size={44} variant="mark" theme="white" />
             <span className="font-heading font-bold text-3xl">ARIA</span>
           </div>
           <h2 className="font-heading text-2xl font-bold mb-4">
@@ -89,7 +89,7 @@ export default function RegisterPage() {
               "Explainable AI built-in",
             ].map((item) => (
               <div key={item} className="flex items-center gap-2 text-sm text-teal-100">
-                <span className="text-white">✓</span> {item}
+                <CheckIcon size={14} className="text-white" /> {item}
               </div>
             ))}
           </div>

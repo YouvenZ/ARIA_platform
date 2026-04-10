@@ -7,6 +7,7 @@ export const metadata: Metadata = {
   title: "ARIA — Healthcare AI Workflow Platform",
   description:
     "Augmented Real-time Intelligent Assistant for Healthcare. Build, share, and automate AI-powered clinical workflows.",
+  icons: [{ url: "/favicon.svg", type: "image/svg+xml" }],
 };
 
 export default function RootLayout({

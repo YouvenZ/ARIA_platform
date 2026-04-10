@@ -5,7 +5,8 @@ import Link from "next/link";
 import { AppLayout } from "@/components/shared/layout";
 import { Button, Card, CardContent, Badge, EmptyState, Spinner } from "@/components/ui";
 import { api } from "@/lib/api";
-import { SPECIALTY_ICONS, timeAgo } from "@/lib/utils";
+import { timeAgo } from "@/lib/utils";
+import { SpecialtyIcon, StarFilledIcon } from "@/components/icons";
 
 export default function WorkflowsListPage() {
   const [workflows, setWorkflows] = useState<any[]>([]);
@@ -54,8 +55,8 @@ export default function WorkflowsListPage() {
               <Card className="hover:shadow-md transition-shadow">
                 <CardContent className="p-5 flex items-center justify-between">
                   <div className="flex items-center gap-4">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-lg">
-                      {SPECIALTY_ICONS[wf.category] || "⚡"}
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                      <SpecialtyIcon specialty={wf.category} size={20} />
                     </div>
                     <div>
                       <h3 className="font-medium text-gray-900">{wf.name}</h3>
@@ -77,8 +78,8 @@ export default function WorkflowsListPage() {
                       {wf.status}
                     </Badge>
                     <span className="text-xs text-gray-400">v{wf.version}</span>
-                    <span className="text-xs text-gray-400">
-                      ⭐ {wf.star_count} · {wf.execution_count} runs
+                    <span className="text-xs text-gray-400 flex items-center gap-1">
+                      <StarFilledIcon size={12} className="text-amber-400" /> {wf.star_count} · {wf.execution_count} runs
                     </span>
                     <span className="text-xs text-gray-400">
                       {timeAgo(wf.created_at)}

@@ -50,17 +50,3 @@ export const NODE_TYPE_COLORS: Record<string, string> = {
   docker: "#2563EB",
   command: "#475569",
 };
-
-export const SPECIALTY_ICONS: Record<string, string> = {
-  radiology: "🔬",
-  pathology: "🔬",
-  ophthalmology: "👁️",
-  cardiology: "❤️",
-  dermatology: "🖐️",
-  emergency: "🚨",
-  general_practice: "🩺",
-  nursing: "💊",
-  administration: "📋",
-  research: "🧪",
-  cross_specialty: "🔗",
-};

@@ -7,7 +7,15 @@ import { Button, Card, CardContent, Badge, Spinner } from "@/components/ui";
 import { useToast } from "@/components/shared/toast-provider";
 import { useAuthStore } from "@/stores/auth";
 import { api } from "@/lib/api";
-import { SPECIALTY_ICONS, formatDate, timeAgo, NODE_TYPE_COLORS } from "@/lib/utils";
+import { formatDate, timeAgo, NODE_TYPE_COLORS } from "@/lib/utils";
+import {
+  SpecialtyIcon,
+  StarIcon,
+  StarFilledIcon,
+  ForkIcon,
+  ExecutionIcon,
+  PublishIcon,
+} from "@/components/icons";
 
 export default function WorkflowDetailPage() {
   const { id } = useParams();
@@ -155,7 +163,7 @@ export default function WorkflowDetailPage() {
         <div className="flex items-start justify-between">
           <div>
             <div className="flex items-center gap-3 mb-2">
-              <span className="text-2xl">{SPECIALTY_ICONS[workflow.category] || "⚡"}</span>
+              <SpecialtyIcon specialty={workflow.category} size={24} className="text-primary" />
               <h1 className="font-heading text-2xl font-bold text-gray-900">
                 {workflow.name}
               </h1>
@@ -169,11 +177,11 @@ export default function WorkflowDetailPage() {
             <div className="flex items-center gap-4 mt-3 text-sm text-gray-500">
               <span>v{workflow.version}</span>
               <span>·</span>
-              <span>⭐ {starCount}</span>
+              <span className="flex items-center gap-1"><StarFilledIcon size={14} className="text-amber-400" /> {starCount}</span>
               <span>·</span>
-              <span>🔄 {workflow.fork_count} forks</span>
+              <span className="flex items-center gap-1"><ForkIcon size={14} /> {workflow.fork_count} forks</span>
               <span>·</span>
-              <span>▶️ {workflow.execution_count} runs</span>
+              <span className="flex items-center gap-1"><ExecutionIcon size={14} /> {workflow.execution_count} runs</span>
               <span>·</span>
               <span>Updated {formatDate(workflow.updated_at)}</span>
             </div>
@@ -184,7 +192,7 @@ export default function WorkflowDetailPage() {
               size="sm"
               onClick={handleStar}
             >
-              {starred ? "★ Starred" : "☆ Star"}
+              {starred ? <><StarFilledIcon size={14} className="inline" /> Starred</> : <><StarIcon size={14} className="inline" /> Star</>}
             </Button>
             {isOwner && (
               <Button
@@ -192,14 +200,14 @@ export default function WorkflowDetailPage() {
                 size="sm"
                 onClick={handlePublishToggle}
               >
-                {workflow.status === "published" ? "Unpublish" : "📢 Publish"}
+                {workflow.status === "published" ? "Unpublish" : <><PublishIcon size={14} className="inline" /> Publish</>}
               </Button>
             )}
             <Button variant="outline" size="sm" onClick={handleFork}>
-              🔄 Fork
+              <ForkIcon size={14} className="inline mr-1" /> Fork
             </Button>
             <Button size="sm" onClick={handleExecute} disabled={executing}>
-              {executing ? "Running..." : "▶ Run Workflow"}
+              {executing ? "Running..." : <><ExecutionIcon size={14} className="inline mr-1" /> Run Workflow</>}
             </Button>
           </div>
         </div>
@@ -478,7 +486,7 @@ export default function WorkflowDetailPage() {
                         star <= reviewRating ? "text-amber-400" : "text-gray-300"
                       } hover:text-amber-400 transition-colors`}
                     >
-                      ★
+                      <StarFilledIcon size={24} />
                     </button>
                   ))}
                 </div>
@@ -526,9 +534,13 @@ export default function WorkflowDetailPage() {
                             {review.author?.full_name || "Anonymous"}
                           </p>
                           <div className="flex items-center gap-2">
-                            <span className="text-amber-400 text-sm">
-                              {"★".repeat(review.rating)}
-                              {"☆".repeat(5 - review.rating)}
+                            <span className="text-amber-400 text-sm flex items-center gap-0.5">
+                              {Array.from({ length: review.rating }).map((_, i) => (
+                                <StarFilledIcon key={i} size={14} />
+                              ))}
+                              {Array.from({ length: 5 - review.rating }).map((_, i) => (
+                                <StarIcon key={i} size={14} className="text-gray-300" />
+                              ))}
                             </span>
                             <span className="text-xs text-gray-400">
                               {review.created_at ? timeAgo(review.created_at) : ""}

@@ -14,7 +14,8 @@ import {
 } from "@/components/ui";
 import { useAuthStore } from "@/stores/auth";
 import { api } from "@/lib/api";
-import { formatDate, SPECIALTY_ICONS } from "@/lib/utils";
+import { formatDate } from "@/lib/utils";
+import { VerifiedIcon, SpecialtyIcon, StarFilledIcon, ExecutionIcon, ForkIcon } from "@/components/icons";
 import Link from "next/link";
 
 export default function ProfilePage() {
@@ -82,8 +83,8 @@ export default function ProfilePage() {
                 {user.full_name}
               </h1>
               {user.developer_badge && (
-                <Badge className="bg-amber-400 text-amber-900 border-0">
-                  ✓ Verified Developer
+                <Badge className="bg-amber-400 text-amber-900 border-0 flex items-center gap-1">
+                  <VerifiedIcon size={14} /> Verified Developer
                 </Badge>
               )}
             </div>
@@ -92,8 +93,8 @@ export default function ProfilePage() {
               {user.specialty && (
                 <>
                   <span>·</span>
-                  <span>
-                    {SPECIALTY_ICONS[user.specialty] || "🏥"}{" "}
+                  <span className="flex items-center gap-1">
+                    <SpecialtyIcon specialty={user.specialty} size={16} className="text-blue-200" />
                     {user.specialty.replace("_", " ")}
                   </span>
                 </>
@@ -206,9 +207,9 @@ export default function ProfilePage() {
                       </p>
                       <div className="flex items-center gap-4 text-xs text-gray-400">
                         <span>v{wf.version || "1.0.0"}</span>
-                        <span>⭐ {wf.star_count || 0}</span>
-                        <span>▶ {wf.execution_count || 0}</span>
-                        <span>🔀 {wf.fork_count || 0}</span>
+                        <span className="flex items-center gap-1"><StarFilledIcon size={12} className="text-amber-400" /> {wf.star_count || 0}</span>
+                        <span className="flex items-center gap-1"><ExecutionIcon size={12} /> {wf.execution_count || 0}</span>
+                        <span className="flex items-center gap-1"><ForkIcon size={12} /> {wf.fork_count || 0}</span>
                       </div>
                     </CardContent>
                   </Card>

@@ -20,6 +20,7 @@ import { Button, Input, Card, CardContent, Textarea, Badge } from "@/components/
 import { NODE_TYPE_COLORS } from "@/lib/utils";
 import { api } from "@/lib/api";
 import { useToast } from "@/components/shared/toast-provider";
+import { DownloadIcon, ShareIcon } from "@/components/icons";
 
 // Custom Node Component
 function WorkflowNode({ data }: { data: any }) {
@@ -256,10 +257,10 @@ export default function WorkflowBuilderPage() {
         </div>
         <div className="flex items-center gap-2">
           <Button variant="outline" size="sm" onClick={handleImportJSON}>
-            📥 Import
+            <DownloadIcon size={14} className="inline mr-1" /> Import
           </Button>
           <Button variant="outline" size="sm" onClick={handleExportJSON}>
-            📤 Export
+            <ShareIcon size={14} className="inline mr-1" /> Export
           </Button>
           <Button
             variant="outline"

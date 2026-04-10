@@ -15,6 +15,8 @@ import {
 } from "@/components/ui";
 import { useAuthStore } from "@/stores/auth";
 import { api } from "@/lib/api";
+import { ProfileIcon, LinkIcon, BellIcon, LockIcon, PacsIcon, HospitalIcon, PackageIcon } from "@/components/icons";
+import { ReactNode } from "react";
 
 const SPECIALTIES = [
   { value: "", label: "— Select Specialty —" },
@@ -82,11 +84,11 @@ export default function SettingsPage() {
     );
   }
 
-  const SECTIONS = [
-    { id: "profile", label: "Profile", icon: "👤" },
-    { id: "integrations", label: "Integrations", icon: "🔗" },
-    { id: "notifications", label: "Notifications", icon: "🔔" },
-    { id: "security", label: "Security", icon: "🔒" },
+  const SECTIONS: { id: string; label: string; Icon: React.FC<{ size?: number; className?: string }> }[] = [
+    { id: "profile", label: "Profile", Icon: ProfileIcon },
+    { id: "integrations", label: "Integrations", Icon: LinkIcon },
+    { id: "notifications", label: "Notifications", Icon: BellIcon },
+    { id: "security", label: "Security", Icon: LockIcon },
   ];
 
   return (
@@ -112,7 +114,7 @@ export default function SettingsPage() {
                     : "text-gray-600 hover:bg-gray-50"
                 }`}
               >
-                <span>{section.icon}</span>
+                <section.Icon size={16} />
                 {section.label}
               </button>
             ))}
@@ -215,32 +217,32 @@ export default function SettingsPage() {
                 </p>
               </CardHeader>
               <CardContent className="space-y-4">
-                {[
+                {([
                   {
                     name: "PACS / DICOM",
                     description: "Connect to your Picture Archiving system for medical image access",
                     status: "Not Connected",
-                    icon: "🩻",
+                    Icon: PacsIcon,
                   },
                   {
                     name: "HL7 FHIR Server",
                     description: "Connect to your EHR for patient data and observations",
                     status: "Not Connected",
-                    icon: "🏥",
+                    Icon: HospitalIcon,
                   },
                   {
                     name: "MinIO / Object Storage",
                     description: "Configure file storage for workflow artifacts",
                     status: "Configured",
-                    icon: "📦",
+                    Icon: PackageIcon,
                   },
-                ].map((integration) => (
+                ] as { name: string; description: string; status: string; Icon: React.FC<{ size?: number; className?: string }> }[]).map((integration) => (
                   <div
                     key={integration.name}
                     className="flex items-center justify-between p-4 rounded-lg border border-gray-200"
                   >
                     <div className="flex items-center gap-3">
-                      <span className="text-2xl">{integration.icon}</span>
+                      <span className="text-2xl text-gray-600"><integration.Icon size={24} /></span>
                       <div>
                         <h3 className="text-sm font-medium text-gray-900">
                           {integration.name}

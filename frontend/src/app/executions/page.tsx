@@ -5,6 +5,14 @@ import { AppLayout } from "@/components/shared/layout";
 import { Button, Card, CardContent, Badge, Spinner, EmptyState } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatDate, timeAgo } from "@/lib/utils";
+import {
+  CheckCircleIcon,
+  RefreshIcon,
+  ClockIcon,
+  XCircleIcon,
+  BanIcon,
+  XIcon,
+} from "@/components/icons";
 
 const STATUS_COLORS: Record<string, string> = {
   completed: "bg-green-100 text-green-700",
@@ -16,14 +24,14 @@ const STATUS_COLORS: Record<string, string> = {
   cancelled: "bg-gray-100 text-gray-600",
 };
 
-const STATUS_ICONS: Record<string, string> = {
-  completed: "✓",
-  success: "✓",
-  running: "⟳",
-  pending: "⏳",
-  queued: "⏳",
-  failed: "✕",
-  cancelled: "⊘",
+const STATUS_ICON_COMPONENTS: Record<string, React.FC<{ size?: number; className?: string }>> = {
+  completed: CheckCircleIcon,
+  success: CheckCircleIcon,
+  running: RefreshIcon,
+  pending: ClockIcon,
+  queued: ClockIcon,
+  failed: XCircleIcon,
+  cancelled: BanIcon,
 };
 
 const DEMO_EXECUTIONS = [
@@ -229,7 +237,8 @@ export default function ExecutionsPage() {
                               STATUS_COLORS[exec.status] || "bg-gray-100 text-gray-600"
                             }`}
                           >
-                            {STATUS_ICONS[exec.status]} {exec.status}
+                            {(() => { const IC = STATUS_ICON_COMPONENTS[exec.status]; return IC ? <IC size={13} /> : null; })()}
+                            {exec.status}
                           </span>
                         </td>
                         <td className="px-4 py-3 text-gray-500">
@@ -262,9 +271,9 @@ export default function ExecutionsPage() {
                     </h3>
                     <button
                       onClick={() => setSelectedExec(null)}
-                      className="text-gray-400 hover:text-gray-600 text-sm"
+                      className="text-gray-400 hover:text-gray-600"
                     >
-                      ✕
+                      <XIcon size={16} />
                     </button>
                   </div>
 
@@ -287,7 +296,7 @@ export default function ExecutionsPage() {
                           STATUS_COLORS[selectedExec.status]
                         }`}
                       >
-                        {STATUS_ICONS[selectedExec.status]}{" "}
+                        {(() => { const IC = STATUS_ICON_COMPONENTS[selectedExec.status]; return IC ? <IC size={13} /> : null; })()}{" "}
                         {selectedExec.status}
                       </span>
                     </div>

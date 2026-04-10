@@ -3,6 +3,13 @@
 import * as React from "react";
 import * as ToastPrimitive from "@radix-ui/react-toast";
 import { cn } from "@/lib/utils";
+import {
+  CheckCircleIcon,
+  XCircleIcon,
+  InfoIcon,
+  AlertTriangleIcon,
+  XIcon,
+} from "@/components/icons";
 
 type ToastVariant = "success" | "error" | "info" | "warning";
 
@@ -32,11 +39,11 @@ const VARIANT_STYLES: Record<ToastVariant, string> = {
   warning: "border-amber-200 bg-amber-50",
 };
 
-const VARIANT_ICONS: Record<ToastVariant, string> = {
-  success: "✓",
-  error: "✕",
-  info: "ℹ",
-  warning: "⚠",
+const VARIANT_ICONS: Record<ToastVariant, React.FC<{ className?: string; size?: number }>> = {
+  success: CheckCircleIcon,
+  error: XCircleIcon,
+  info: InfoIcon,
+  warning: AlertTriangleIcon,
 };
 
 const VARIANT_ICON_COLORS: Record<ToastVariant, string> = {
@@ -83,11 +90,11 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               <div className="flex items-start gap-3">
                 <span
                   className={cn(
-                    "flex h-5 w-5 items-center justify-center rounded-full text-xs font-bold flex-shrink-0 mt-0.5",
+                    "flex h-5 w-5 items-center justify-center flex-shrink-0 mt-0.5",
                     VARIANT_ICON_COLORS[variant]
                   )}
                 >
-                  {VARIANT_ICONS[variant]}
+                  {React.createElement(VARIANT_ICONS[variant], { size: 18 })}
                 </span>
                 <div className="flex-1">
                   <ToastPrimitive.Title className="text-sm font-medium text-gray-900">
@@ -99,8 +106,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                     </ToastPrimitive.Description>
                   )}
                 </div>
-                <ToastPrimitive.Close className="text-gray-400 hover:text-gray-600 text-sm">
-                  ✕
+                <ToastPrimitive.Close className="text-gray-400 hover:text-gray-600">
+                  <XIcon size={14} />
                 </ToastPrimitive.Close>
               </div>
             </ToastPrimitive.Root>

@@ -1,7 +1,7 @@
 # ARIA Platform — Current State
 
 > This file is updated iteratively to track completed features, pending work, and known bugs.
-> Last updated: **v0.5.0 — Runtime Testing, Bug Fixes, Docker Verification**
+> Last updated: **v0.6.0 — Professional SVG Icon System, ARIA Logo, UI/UX Polish**
 
 ---
 
@@ -115,6 +115,44 @@
 - [x] **Build verified** — `next build` passes with 0 TypeScript errors (13 pages)
 - [x] **docker-compose.yml** — Full stack: postgres, redis, minio, core-api, frontend
 - [x] **.env.example** — All environment variables documented
+
+### v0.6.0 — Professional SVG Icon System & ARIA Logo
+
+#### Icon System Architecture
+- [x] **`makeIcon()` factory** — Reusable React icon component factory (`components/icons/index.tsx`) generating consistent SVG icons with `className` and `size` props
+- [x] **40+ SVG icon components** — All stroke-based using `currentColor` for easy Tailwind theming
+  - Navigation: DashboardIcon, WorkflowIcon, MarketplaceIcon, ExecutionIcon, ProfileIcon, SettingsIcon
+  - Medical/Specialty: RadiologyIcon, PathologyIcon, OphthalmologyIcon, CardiologyIcon, DermatologyIcon, EmergencyIcon, StethoscopeIcon, NursingIcon, AdminIcon, ResearchIcon, CrossSpecialtyIcon
+  - Actions: StarIcon, StarFilledIcon, ForkIcon, DownloadIcon, ShareIcon, AutomateIcon, BuildIcon, PublishIcon
+  - Status: CheckCircleIcon, XCircleIcon, RefreshIcon, ClockIcon, BanIcon
+  - UI: CheckIcon, XIcon, InfoIcon, AlertTriangleIcon, BellIcon, LockIcon, LinkIcon, SearchIcon, VerifiedIcon, PacsIcon, HospitalIcon, PackageIcon
+- [x] **`SPECIALTY_ICON_COMPONENTS` map** — Maps specialty keys to icon components with `SpecialtyIcon` wrapper component
+- [x] **Removed `SPECIALTY_ICONS` emoji map** — Deleted from `lib/utils.ts`, all references replaced with SVG components
+
+#### ARIA Logo & Branding
+- [x] **`AriaLogo` component** (`components/icons/aria-logo.tsx`) — Abstract waveform/pulse line forming "A" with teal heartbeat accent on blue background
+  - Variants: `mark` (icon only), `full` (icon + wordmark + tagline), `wordmark` (text only)
+  - Themes: `dark` (default), `light`, `white` (for colored backgrounds)
+- [x] **`favicon.svg`** — SVG favicon matching logo mark design
+- [x] **Favicon metadata** — Added `icons` to Next.js `metadata` in `layout.tsx`
+
+#### Emoji Replacements (All Pages)
+- [x] **Layout sidebar** — 6 nav item emoji (`📊⚡🏪▶️👤⚙️`) → icon components; text "A" logo → AriaLogo; inline SVG search/bell → SearchIcon/BellIcon
+- [x] **Landing page** — 11 specialty emoji + 4 feature emoji → icon components; navbar/footer logos → AriaLogo mark
+- [x] **Login/Register** — Text "A" logos → AriaLogo (white theme); "✓" checkmarks → CheckIcon
+- [x] **Auth provider** — Loading screen text "A" → AriaLogo mark
+- [x] **Toast provider** — String VARIANT_ICONS → component-based icons; "✕" close → XIcon
+- [x] **Dashboard** — 4 stat emoji + WorkflowCard specialty/star/fork emoji → icon components; 👋 wave removed
+- [x] **Executions** — 5 status emoji → icon components; "✕" close → XIcon; fixed missing STATUS_ICONS reference
+- [x] **Marketplace** — Specialty emoji → SpecialtyIcon; "✓" verified → VerifiedIcon; "⬇"/"▶" → DownloadIcon/ExecutionIcon; category filter emoji → SpecialtyIcon
+- [x] **Profile** — "✓ Verified" → VerifiedIcon; specialty emoji → SpecialtyIcon; ⭐/▶/🔀 → StarFilledIcon/ExecutionIcon/ForkIcon
+- [x] **Settings** — 4 section emoji (`👤🔗🔔🔒`) → ProfileIcon/LinkIcon/BellIcon/LockIcon; 3 integration emoji (`🩻🏥📦`) → PacsIcon/HospitalIcon/PackageIcon
+- [x] **Workflows list** — SPECIALTY_ICONS → SpecialtyIcon; ⭐ → StarFilledIcon
+- [x] **Workflow detail** — 11 emoji instances replaced: specialty, stars, forks, runs, star toggle (★/☆), publish (📢), fork (🔄), run (▶), rating input (★), review display (★☆)
+- [x] **Workflow builder** — 📥 Import → DownloadIcon; 📤 Export → ShareIcon
+- [x] **Users/[id]** — SPECIALTY_ICONS → SpecialtyIcon; ⭐/🔄/▶️ → StarFilledIcon/ForkIcon/ExecutionIcon
+- [x] **Build verified** — `next build` passes with 0 TypeScript errors (13 pages)
+- [x] **Docker rebuilt** — Frontend container rebuilt and running, API healthy
 
 ---
 

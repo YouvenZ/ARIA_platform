@@ -6,7 +6,8 @@ import Link from "next/link";
 import { AppLayout } from "@/components/shared/layout";
 import { Card, CardContent, Badge, Spinner } from "@/components/ui";
 import { api } from "@/lib/api";
-import { SPECIALTY_ICONS, formatDate } from "@/lib/utils";
+import { formatDate } from "@/lib/utils";
+import { SpecialtyIcon, StarFilledIcon, ForkIcon, ExecutionIcon } from "@/components/icons";
 
 export default function PublicUserProfilePage() {
   const { id } = useParams();
@@ -81,8 +82,8 @@ export default function PublicUserProfilePage() {
               <div className="flex items-center gap-3 text-sm text-gray-500 mb-3">
                 <Badge variant="primary">{user.role}</Badge>
                 {user.specialty && (
-                  <span>
-                    {SPECIALTY_ICONS[user.specialty] || "🔗"}{" "}
+                  <span className="flex items-center gap-1">
+                    <SpecialtyIcon specialty={user.specialty} size={16} />
                     {user.specialty.replace("_", " ")}
                   </span>
                 )}
@@ -130,9 +131,7 @@ export default function PublicUserProfilePage() {
               <Card className="hover:shadow-md transition-shadow h-full">
                 <CardContent className="p-5">
                   <div className="flex items-center gap-2 mb-2">
-                    <span className="text-lg">
-                      {SPECIALTY_ICONS[wf.category] || "⚡"}
-                    </span>
+                    <SpecialtyIcon specialty={wf.category} size={18} className="text-primary" />
                     {wf.category && (
                       <Badge variant="primary">{wf.category}</Badge>
                     )}
@@ -144,9 +143,9 @@ export default function PublicUserProfilePage() {
                     {wf.description}
                   </p>
                   <div className="flex items-center gap-4 text-xs text-gray-400 pt-3 border-t border-gray-100">
-                    <span>⭐ {wf.star_count}</span>
-                    <span>🔄 {wf.fork_count}</span>
-                    <span>▶️ {wf.execution_count} runs</span>
+                    <span className="flex items-center gap-1"><StarFilledIcon size={12} className="text-amber-400" /> {wf.star_count}</span>
+                    <span className="flex items-center gap-1"><ForkIcon size={12} /> {wf.fork_count}</span>
+                    <span className="flex items-center gap-1"><ExecutionIcon size={12} /> {wf.execution_count} runs</span>
                   </div>
                 </CardContent>
               </Card>
