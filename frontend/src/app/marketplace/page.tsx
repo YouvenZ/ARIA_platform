@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { AppLayout } from "@/components/shared/layout";
 import { Button, Card, CardContent, Badge, Input, Spinner, EmptyState } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -260,11 +261,18 @@ function ListingCard({ listing }: { listing: any }) {
 }
 
 export default function MarketplacePage() {
+  const searchParams = useSearchParams();
+  const urlSearch = searchParams.get("search") || "";
   const [listings, setListings] = useState<any[]>(DEMO_LISTINGS);
   const [loading, setLoading] = useState(false);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(urlSearch);
   const [category, setCategory] = useState("");
   const [sort, setSort] = useState("popular");
+
+  useEffect(() => {
+    const q = searchParams.get("search") || "";
+    if (q && q !== search) setSearch(q);
+  }, [searchParams]);
 
   useEffect(() => {
     setLoading(true);

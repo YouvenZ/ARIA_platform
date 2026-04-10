@@ -256,3 +256,21 @@ class Review(Base):
     author = relationship("User", back_populates="reviews")
 
     __table_args__ = (UniqueConstraint("workflow_id", "author_id", name="uq_user_workflow_review"),)
+
+
+class Star(Base):
+    __tablename__ = "stars"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    workflow_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("workflows.id", ondelete="CASCADE"), nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+    user = relationship("User")
+    workflow = relationship("Workflow")
+
+    __table_args__ = (UniqueConstraint("user_id", "workflow_id", name="uq_user_workflow_star"),)

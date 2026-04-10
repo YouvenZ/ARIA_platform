@@ -5,7 +5,7 @@ from sqlalchemy import select, func
 from sqlalchemy.orm import selectinload
 from slugify import slugify
 from app.database import get_db
-from app.models import User, Workflow, WorkflowNode, WorkflowEdge, WorkflowStatus, WorkflowVisibility
+from app.models import User, Workflow, WorkflowNode, WorkflowEdge, WorkflowStatus, WorkflowVisibility, Star
 from app.schemas import (
     WorkflowCreate, WorkflowUpdate, WorkflowResponse, WorkflowListResponse
 )
@@ -239,3 +239,111 @@ async def fork_workflow(
     await db.flush()
     await db.refresh(forked)
     return forked
+
+
+# ─── Star / Unstar ───────────────────────────────────────────
+
+@router.post("/{workflow_id}/star", status_code=201)
+async def star_workflow(
+    workflow_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    result = await db.execute(select(Workflow).where(Workflow.id == workflow_id))
+    workflow = result.scalar_one_or_none()
+    if not workflow:
+        raise HTTPException(status_code=404, detail="Workflow not found")
+
+    existing = await db.execute(
+        select(Star).where(Star.user_id == current_user.id, Star.workflow_id == workflow.id)
+    )
+    if existing.scalar_one_or_none():
+        raise HTTPException(status_code=400, detail="Already starred")
+
+    star = Star(user_id=current_user.id, workflow_id=workflow.id)
+    db.add(star)
+    workflow.star_count += 1
+    await db.flush()
+    return {"starred": True, "star_count": workflow.star_count}
+
+
+@router.delete("/{workflow_id}/star", status_code=200)
+async def unstar_workflow(
+    workflow_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    result = await db.execute(select(Workflow).where(Workflow.id == workflow_id))
+    workflow = result.scalar_one_or_none()
+    if not workflow:
+        raise HTTPException(status_code=404, detail="Workflow not found")
+
+    star_result = await db.execute(
+        select(Star).where(Star.user_id == current_user.id, Star.workflow_id == workflow.id)
+    )
+    star = star_result.scalar_one_or_none()
+    if not star:
+        raise HTTPException(status_code=400, detail="Not starred")
+
+    await db.delete(star)
+    workflow.star_count = max(0, workflow.star_count - 1)
+    await db.flush()
+    return {"starred": False, "star_count": workflow.star_count}
+
+
+@router.get("/{workflow_id}/star")
+async def check_star(
+    workflow_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    result = await db.execute(
+        select(Star).where(Star.user_id == current_user.id, Star.workflow_id == workflow_id)
+    )
+    return {"starred": result.scalar_one_or_none() is not None}
+
+
+# ─── Publish / Unpublish ─────────────────────────────────────
+
+@router.post("/{workflow_id}/publish", response_model=WorkflowResponse)
+async def publish_workflow(
+    workflow_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    result = await db.execute(
+        select(Workflow).options(selectinload(Workflow.author)).where(Workflow.id == workflow_id)
+    )
+    workflow = result.scalar_one_or_none()
+    if not workflow:
+        raise HTTPException(status_code=404, detail="Workflow not found")
+    if workflow.author_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Not authorized")
+
+    workflow.status = WorkflowStatus.PUBLISHED
+    workflow.visibility = WorkflowVisibility.PUBLIC
+    await db.flush()
+    await db.refresh(workflow)
+    return workflow
+
+
+@router.post("/{workflow_id}/unpublish", response_model=WorkflowResponse)
+async def unpublish_workflow(
+    workflow_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    result = await db.execute(
+        select(Workflow).options(selectinload(Workflow.author)).where(Workflow.id == workflow_id)
+    )
+    workflow = result.scalar_one_or_none()
+    if not workflow:
+        raise HTTPException(status_code=404, detail="Workflow not found")
+    if workflow.author_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Not authorized")
+
+    workflow.status = WorkflowStatus.DRAFT
+    workflow.visibility = WorkflowVisibility.PRIVATE
+    await db.flush()
+    await db.refresh(workflow)
+    return workflow

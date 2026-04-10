@@ -1,7 +1,7 @@
 # ARIA Platform — Current State
 
 > This file is updated iteratively to track completed features, pending work, and known bugs.
-> Last updated: **v0.3.0 — Auth Guards, Real Data Loading, Execution History, Workflow Validation, Public Profiles**
+> Last updated: **v0.4.0 — Social Features, Toast Notifications, Reviews, Global Search**
 
 ---
 
@@ -71,6 +71,23 @@
 - [x] **Public user profile page** — `/users/[id]` shows user info, stats, and published workflows grid
 - [x] **Build verified** — `next build` passes with 0 TypeScript errors (14 routes including /users/[id])
 
+### v0.4.0 Additions
+
+#### Backend
+- [x] **Star model** — `stars` table with user_id, workflow_id, created_at, unique constraint on (user_id, workflow_id)
+- [x] **Star/Unstar endpoints** — `POST/DELETE /api/workflows/{id}/star` + `GET /api/workflows/{id}/star` (check status)
+- [x] **Publish/Unpublish endpoints** — `POST /api/workflows/{id}/publish` + `POST /api/workflows/{id}/unpublish` (owner-only, updates status & visibility)
+
+#### Frontend
+- [x] **Toast notification system** — Reusable `ToastProvider` + `useToast()` hook using @radix-ui/react-toast; variants: success/error/info/warning; auto-dismiss 4s; positioned bottom-right
+- [x] **Star/unstar UI** — Star button on workflow detail page toggles starred state with live count update
+- [x] **Publish/unpublish toggle** — Owner-only button on workflow detail page to toggle published/draft status
+- [x] **Reviews tab** — Workflow detail page has a "Reviews" tab with 5-star rating submission form and reviews list (author avatar, rating, text, time)
+- [x] **Global search** — TopBar search bar navigates to `/marketplace?search=...`; marketplace reads URL `search` param and pre-fills filter
+- [x] **Alerts replaced with toasts** — All `alert()` calls in workflow builder replaced with `toast()` calls
+- [x] **API client extended** — `starWorkflow()`, `unstarWorkflow()`, `checkStar()`, `publishWorkflow()`, `unpublishWorkflow()`, `getReviews()`, `createReview()`
+- [x] **Build verified** — `next build` passes with 0 TypeScript errors (13 pages)
+
 ### Infrastructure
 - [x] **docker-compose.yml** — Full stack: postgres, redis, minio, core-api, frontend
 - [x] **.env.example** — All environment variables documented
@@ -87,6 +104,11 @@
 
 ### Medium Priority (P1)
 - [x] ~~Workflow YAML/JSON export & import~~ — JSON export/import added in workflow builder
+- [x] ~~Star/unstar workflows~~ — Star model, API endpoints, frontend toggle button
+- [x] ~~Publish/unpublish workflow lifecycle~~ — Owner-only status toggle via API
+- [x] ~~Reviews on workflow detail~~ — Submission form + rating display
+- [x] ~~Global search~~ — TopBar search → marketplace with URL params
+- [x] ~~Toast notifications~~ — ToastProvider + useToast() system-wide
 - [ ] Real Celery task execution (replace simulated execution)
 - [ ] MinIO file upload integration (DICOM, images)
 - [ ] WebSocket execution progress tracking

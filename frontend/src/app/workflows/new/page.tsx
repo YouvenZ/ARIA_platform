@@ -19,6 +19,7 @@ import { AppLayout } from "@/components/shared/layout";
 import { Button, Input, Card, CardContent, Textarea, Badge } from "@/components/ui";
 import { NODE_TYPE_COLORS } from "@/lib/utils";
 import { api } from "@/lib/api";
+import { useToast } from "@/components/shared/toast-provider";
 
 // Custom Node Component
 function WorkflowNode({ data }: { data: any }) {
@@ -68,6 +69,7 @@ let nodeIdCounter = 1;
 
 export default function WorkflowBuilderPage() {
   const router = useRouter();
+  const { toast } = useToast();
   const reactFlowWrapper = useRef<HTMLDivElement>(null);
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
@@ -180,7 +182,7 @@ export default function WorkflowBuilderPage() {
       });
       router.push("/workflows");
     } catch (err) {
-      alert("Save failed. Is the backend running?");
+      toast({ title: "Save failed", description: "Is the backend running?", variant: "error" });
     } finally {
       setSaving(false);
     }
@@ -233,7 +235,7 @@ export default function WorkflowBuilderPage() {
         }
         setValidationError(null);
       } catch {
-        alert("Invalid JSON file.");
+        toast({ title: "Import failed", description: "Invalid JSON file.", variant: "error" });
       }
     };
     input.click();

@@ -4,12 +4,16 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { AppLayout } from "@/components/shared/layout";
 import { Button, Card, CardContent, Badge, Spinner } from "@/components/ui";
+import { useToast } from "@/components/shared/toast-provider";
+import { useAuthStore } from "@/stores/auth";
 import { api } from "@/lib/api";
 import { SPECIALTY_ICONS, formatDate, timeAgo, NODE_TYPE_COLORS } from "@/lib/utils";
 
 export default function WorkflowDetailPage() {
   const { id } = useParams();
   const router = useRouter();
+  const { user } = useAuthStore();
+  const { toast } = useToast();
   const [workflow, setWorkflow] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [executing, setExecuting] = useState(false);
@@ -17,13 +21,25 @@ export default function WorkflowDetailPage() {
   const [activeTab, setActiveTab] = useState("overview");
   const [executions, setExecutions] = useState<any[]>([]);
   const [loadingExecs, setLoadingExecs] = useState(false);
+  const [starred, setStarred] = useState(false);
+  const [starCount, setStarCount] = useState(0);
+  const [reviews, setReviews] = useState<any[]>([]);
+  const [reviewText, setReviewText] = useState("");
+  const [reviewRating, setReviewRating] = useState(5);
+  const [submittingReview, setSubmittingReview] = useState(false);
 
   useEffect(() => {
     api
       .getWorkflow(id as string)
-      .then(setWorkflow)
+      .then((wf) => {
+        setWorkflow(wf);
+        setStarCount(wf.star_count || 0);
+      })
       .catch(() => router.push("/workflows"))
       .finally(() => setLoading(false));
+
+    // Check if user has starred this workflow
+    api.checkStar(id as string).then((res) => setStarred(res.starred)).catch(() => {});
   }, [id, router]);
 
   // Load executions when the tab is active or after a new execution
@@ -38,13 +54,21 @@ export default function WorkflowDetailPage() {
     }
   }, [id, activeTab, executionResult]);
 
+  // Load reviews when reviews tab is active
+  useEffect(() => {
+    if (activeTab === "reviews") {
+      api.getReviews(id as string).then(setReviews).catch(() => {});
+    }
+  }, [id, activeTab]);
+
   const handleExecute = async () => {
     setExecuting(true);
     try {
       const result = await api.executeWorkflow(workflow.id);
       setExecutionResult(result);
-    } catch (err) {
-      alert("Execution failed. Is the backend running?");
+      toast({ title: "Workflow executed successfully", variant: "success" });
+    } catch {
+      toast({ title: "Execution failed", description: "Is the backend running?", variant: "error" });
     } finally {
       setExecuting(false);
     }
@@ -53,9 +77,62 @@ export default function WorkflowDetailPage() {
   const handleFork = async () => {
     try {
       const forked = await api.forkWorkflow(workflow.id);
+      toast({ title: "Workflow forked!", variant: "success" });
       router.push(`/workflows/${forked.id}`);
-    } catch (err) {
-      alert("Fork failed");
+    } catch {
+      toast({ title: "Fork failed", variant: "error" });
+    }
+  };
+
+  const handleStar = async () => {
+    try {
+      if (starred) {
+        const res = await api.unstarWorkflow(workflow.id);
+        setStarred(false);
+        setStarCount(res.star_count);
+      } else {
+        const res = await api.starWorkflow(workflow.id);
+        setStarred(true);
+        setStarCount(res.star_count);
+      }
+    } catch {
+      toast({ title: "Failed to update star", variant: "error" });
+    }
+  };
+
+  const isOwner = user && workflow && user.id === String(workflow.author_id);
+
+  const handlePublishToggle = async () => {
+    try {
+      if (workflow.status === "published") {
+        const updated = await api.unpublishWorkflow(workflow.id);
+        setWorkflow(updated);
+        toast({ title: "Workflow unpublished", variant: "info" });
+      } else {
+        const updated = await api.publishWorkflow(workflow.id);
+        setWorkflow(updated);
+        toast({ title: "Workflow published!", variant: "success" });
+      }
+    } catch {
+      toast({ title: "Failed to update status", variant: "error" });
+    }
+  };
+
+  const handleSubmitReview = async () => {
+    setSubmittingReview(true);
+    try {
+      const review = await api.createReview(workflow.id, {
+        rating: reviewRating,
+        text: reviewText || undefined,
+      });
+      setReviews((prev) => [review, ...prev]);
+      setReviewText("");
+      setReviewRating(5);
+      toast({ title: "Review submitted!", variant: "success" });
+    } catch {
+      toast({ title: "Failed to submit review", description: "You may have already reviewed this workflow.", variant: "error" });
+    } finally {
+      setSubmittingReview(false);
     }
   };
 
@@ -92,7 +169,7 @@ export default function WorkflowDetailPage() {
             <div className="flex items-center gap-4 mt-3 text-sm text-gray-500">
               <span>v{workflow.version}</span>
               <span>·</span>
-              <span>⭐ {workflow.star_count}</span>
+              <span>⭐ {starCount}</span>
               <span>·</span>
               <span>🔄 {workflow.fork_count} forks</span>
               <span>·</span>
@@ -102,6 +179,22 @@ export default function WorkflowDetailPage() {
             </div>
           </div>
           <div className="flex gap-2">
+            <Button
+              variant={starred ? "accent" : "outline"}
+              size="sm"
+              onClick={handleStar}
+            >
+              {starred ? "★ Starred" : "☆ Star"}
+            </Button>
+            {isOwner && (
+              <Button
+                variant={workflow.status === "published" ? "ghost" : "accent"}
+                size="sm"
+                onClick={handlePublishToggle}
+              >
+                {workflow.status === "published" ? "Unpublish" : "📢 Publish"}
+              </Button>
+            )}
             <Button variant="outline" size="sm" onClick={handleFork}>
               🔄 Fork
             </Button>
@@ -146,7 +239,7 @@ export default function WorkflowDetailPage() {
       {/* Tabs */}
       <div className="border-b border-gray-200 mb-6">
         <div className="flex gap-6">
-          {["overview", "definition", "executions"].map((tab) => (
+          {["overview", "definition", "executions", "reviews"].map((tab) => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
@@ -362,6 +455,97 @@ export default function WorkflowDetailPage() {
             )}
           </CardContent>
         </Card>
+      )}
+
+      {activeTab === "reviews" && (
+        <div className="space-y-6">
+          {/* Submit Review */}
+          <Card>
+            <CardContent className="p-6">
+              <h3 className="font-heading font-semibold text-gray-900 mb-4">
+                Write a Review
+              </h3>
+              <div className="mb-4">
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Rating
+                </label>
+                <div className="flex gap-1">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      key={star}
+                      onClick={() => setReviewRating(star)}
+                      className={`text-2xl ${
+                        star <= reviewRating ? "text-amber-400" : "text-gray-300"
+                      } hover:text-amber-400 transition-colors`}
+                    >
+                      ★
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <textarea
+                className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm placeholder:text-gray-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 mb-3"
+                rows={3}
+                placeholder="Share your experience with this workflow..."
+                value={reviewText}
+                onChange={(e) => setReviewText(e.target.value)}
+              />
+              <Button
+                size="sm"
+                onClick={handleSubmitReview}
+                disabled={submittingReview}
+              >
+                {submittingReview ? "Submitting..." : "Submit Review"}
+              </Button>
+            </CardContent>
+          </Card>
+
+          {/* Reviews List */}
+          <Card>
+            <CardContent className="p-6">
+              <h3 className="font-heading font-semibold text-gray-900 mb-4">
+                Reviews ({reviews.length})
+              </h3>
+              {reviews.length === 0 ? (
+                <p className="text-sm text-gray-500">
+                  No reviews yet. Be the first to review this workflow!
+                </p>
+              ) : (
+                <div className="space-y-4">
+                  {reviews.map((review) => (
+                    <div
+                      key={review.id}
+                      className="border-b border-gray-100 pb-4 last:border-0 last:pb-0"
+                    >
+                      <div className="flex items-center gap-3 mb-2">
+                        <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-primary text-sm font-medium">
+                          {review.author?.full_name?.charAt(0) || "?"}
+                        </div>
+                        <div>
+                          <p className="text-sm font-medium text-gray-900">
+                            {review.author?.full_name || "Anonymous"}
+                          </p>
+                          <div className="flex items-center gap-2">
+                            <span className="text-amber-400 text-sm">
+                              {"★".repeat(review.rating)}
+                              {"☆".repeat(5 - review.rating)}
+                            </span>
+                            <span className="text-xs text-gray-400">
+                              {review.created_at ? timeAgo(review.created_at) : ""}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                      {review.text && (
+                        <p className="text-sm text-gray-600 ml-11">{review.text}</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
       )}
     </AppLayout>
   );

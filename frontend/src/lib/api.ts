@@ -153,6 +153,43 @@ class ApiClient {
     return this.request<any>(`/api/workflows/${id}/fork`, { method: "POST" });
   }
 
+  async starWorkflow(id: string) {
+    return this.request<{ starred: boolean; star_count: number }>(
+      `/api/workflows/${id}/star`,
+      { method: "POST" }
+    );
+  }
+
+  async unstarWorkflow(id: string) {
+    return this.request<{ starred: boolean; star_count: number }>(
+      `/api/workflows/${id}/star`,
+      { method: "DELETE" }
+    );
+  }
+
+  async checkStar(id: string) {
+    return this.request<{ starred: boolean }>(`/api/workflows/${id}/star`);
+  }
+
+  async publishWorkflow(id: string) {
+    return this.request<any>(`/api/workflows/${id}/publish`, { method: "POST" });
+  }
+
+  async unpublishWorkflow(id: string) {
+    return this.request<any>(`/api/workflows/${id}/unpublish`, { method: "POST" });
+  }
+
+  async getReviews(workflowId: string) {
+    return this.request<any[]>(`/api/marketplace/${workflowId}/reviews`);
+  }
+
+  async createReview(workflowId: string, data: { rating: number; text?: string }) {
+    return this.request<any>(`/api/marketplace/${workflowId}/reviews`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  }
+
   // Marketplace
   async browseMarketplace(params?: {
     category?: string;
