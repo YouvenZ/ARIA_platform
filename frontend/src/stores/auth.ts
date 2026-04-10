@@ -45,8 +45,6 @@ export const useAuthStore = create<AuthState>((set) => ({
     const res = await api.register(data);
     if (res.access_token) {
       api.setToken(res.access_token);
-    } else {
-      await api.login(data.email, data.password);
     }
     const user = await api.getMe();
     set({ user, isAuthenticated: true, isLoading: false });

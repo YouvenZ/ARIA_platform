@@ -112,7 +112,7 @@ export default function ProfilePage() {
           <Link href="/settings">
             <Button
               variant="outline"
-              className="border-white/30 text-white hover:bg-white/10"
+              className="border-white/30 bg-transparent text-white hover:bg-white/10"
             >
               Edit Profile
             </Button>

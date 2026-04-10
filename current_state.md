@@ -1,7 +1,7 @@
 # ARIA Platform — Current State
 
 > This file is updated iteratively to track completed features, pending work, and known bugs.
-> Last updated: **v0.4.0 — Social Features, Toast Notifications, Reviews, Global Search**
+> Last updated: **v0.5.0 — Runtime Testing, Bug Fixes, Docker Verification**
 
 ---
 
@@ -88,7 +88,31 @@
 - [x] **API client extended** — `starWorkflow()`, `unstarWorkflow()`, `checkStar()`, `publishWorkflow()`, `unpublishWorkflow()`, `getReviews()`, `createReview()`
 - [x] **Build verified** — `next build` passes with 0 TypeScript errors (13 pages)
 
-### Infrastructure
+### v0.5.0 Additions — Runtime Testing & Bug Fixes
+
+#### Backend Bug Fixes
+- [x] **email-validator dependency** — Added `email-validator>=2.0.0` to pyproject.toml (was missing, caused ImportError on startup)
+- [x] **bcrypt/passlib compatibility** — Pinned `bcrypt==4.0.1` to fix `ValueError` in passlib's bug detection with newer bcrypt versions
+- [x] **Auth import anti-pattern** — Replaced `__import__("app.auth", ...)` hack in auth router with proper `from app.auth import get_current_user`
+- [x] **Marketplace enum usage** — Changed `workflow.status = "published"` to `workflow.status = WorkflowStatus.PUBLISHED` for proper enum handling
+
+#### Frontend Bug Fixes
+- [x] **Logout redirect** — Fixed "Sign Out" button to redirect to `/login` after clearing auth state
+- [x] **Register simplification** — Removed unnecessary `api.login()` fallback in register (backend always returns tokens)
+- [x] **401 interceptor** — API client now clears stale tokens on 401 responses before throwing
+- [x] **Executions status mapping** — Added "success" and "queued" to status color/icon maps (backend returns "success" not "completed")
+- [x] **Executions duration** — Fixed NaN duration by computing from started_at/completed_at timestamps when duration_seconds is absent
+- [x] **Executions workflow name** — Enriched execution list with workflow names by fetching user workflows (was showing raw UUID)
+- [x] **Executions completed count** — Fixed "Completed" stat to include both "completed" and "success" statuses
+- [x] **Profile Edit button** — Added `bg-transparent` to fix invisible white-on-white button on blue gradient header
+
+#### End-to-End Testing (All Verified)
+- [x] **Docker Compose** — All 5 containers (postgres, redis, minio, core-api, frontend) running and healthy
+- [x] **Database seeding** — `seed_db.py` runs successfully (5 users, 6 workflows, 6 marketplace listings, 1 institution)
+- [x] **Backend API endpoints tested** — health, auth (login/register/me), workflows (list/create/detail/star/publish), executions (create/list), marketplace (browse), users (stats)
+- [x] **Frontend pages visually verified** — Landing, Login, Dashboard, My Workflows, Workflow Detail, Marketplace, Workflow Builder, Executions, Profile, Settings (all 10+ pages render correctly with real data)
+- [x] **Auth flow** — Login with demo credentials → dashboard redirect → authenticated navigation → sign out → login redirect
+- [x] **Build verified** — `next build` passes with 0 TypeScript errors (13 pages)
 - [x] **docker-compose.yml** — Full stack: postgres, redis, minio, core-api, frontend
 - [x] **.env.example** — All environment variables documented
 
@@ -99,7 +123,7 @@
 ### High Priority (P0)
 - [x] ~~Test full auth flow end-to-end (register → login → dashboard)~~ — AuthProvider handles route guards + redirects
 - [ ] Verify React Flow workflow builder saves to backend
-- [ ] Test workflow execution flow
+- [x] ~~Test workflow execution flow~~ — Verified: create execution via API, status transitions queued→running→success, results returned
 - [ ] Generate Alembic initial migration (`alembic revision --autogenerate`)
 
 ### Medium Priority (P1)
@@ -140,6 +164,16 @@
 | 5 | Low | WebSocket not implemented — no real-time execution updates | P1 feature |
 | 6 | ~~Critical~~ | ~~`api.getExecutions()` called but method is `listExecutions()`~~ | ✅ Fixed in v0.2.0 |
 | 7 | ~~Medium~~ | ~~Register makes 2 API calls (register + login)~~ | ✅ Fixed — register returns tokens |
+| 8 | ~~Critical~~ | ~~Missing `email-validator` dependency crashes backend on startup~~ | ✅ Fixed in v0.5.0 |
+| 9 | ~~Critical~~ | ~~bcrypt/passlib incompatibility causes `ValueError` on password hash~~ | ✅ Fixed in v0.5.0 — bcrypt pinned to 4.0.1 |
+| 10 | ~~Medium~~ | ~~Auth router uses `__import__()` hack instead of proper import~~ | ✅ Fixed in v0.5.0 |
+| 11 | ~~Medium~~ | ~~Marketplace publish uses string literal instead of enum~~ | ✅ Fixed in v0.5.0 |
+| 12 | ~~Medium~~ | ~~Executions page shows "0 Completed" for "success" status~~ | ✅ Fixed in v0.5.0 |
+| 13 | ~~Medium~~ | ~~Executions page shows "NaN" duration~~ | ✅ Fixed in v0.5.0 |
+| 14 | ~~Low~~ | ~~Profile "Edit Profile" button invisible (white on white)~~ | ✅ Fixed in v0.5.0 |
+| 15 | Low | docker-compose.yml `version: "3.9"` triggers deprecation warning | Harmless, remove `version` key |
+| 16 | Low | Missing error boundaries in app layout | P2 improvement |
+| 17 | Low | Missing pagination in workflow/execution lists | P1 feature |
 
 ---
 

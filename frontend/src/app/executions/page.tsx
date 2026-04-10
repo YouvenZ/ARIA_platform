@@ -8,16 +8,20 @@ import { formatDate, timeAgo } from "@/lib/utils";
 
 const STATUS_COLORS: Record<string, string> = {
   completed: "bg-green-100 text-green-700",
+  success: "bg-green-100 text-green-700",
   running: "bg-blue-100 text-blue-700",
   pending: "bg-yellow-100 text-yellow-700",
+  queued: "bg-yellow-100 text-yellow-700",
   failed: "bg-red-100 text-red-700",
   cancelled: "bg-gray-100 text-gray-600",
 };
 
 const STATUS_ICONS: Record<string, string> = {
   completed: "✓",
+  success: "✓",
   running: "⟳",
   pending: "⏳",
+  queued: "⏳",
   failed: "✕",
   cancelled: "⊘",
 };
@@ -76,11 +80,15 @@ const DEMO_EXECUTIONS = [
   },
 ];
 
-function formatDuration(seconds: number | null): string {
-  if (seconds === null) return "—";
-  if (seconds < 60) return `${seconds}s`;
-  const min = Math.floor(seconds / 60);
-  const sec = seconds % 60;
+function formatDuration(seconds: number | null | undefined, startedAt?: string, completedAt?: string): string {
+  let secs = seconds;
+  if (secs == null && startedAt && completedAt) {
+    secs = Math.round((new Date(completedAt).getTime() - new Date(startedAt).getTime()) / 1000);
+  }
+  if (secs == null || isNaN(secs)) return "—";
+  if (secs < 60) return `${secs}s`;
+  const min = Math.floor(secs / 60);
+  const sec = secs % 60;
   return `${min}m ${sec}s`;
 }
 
@@ -92,18 +100,29 @@ export default function ExecutionsPage() {
 
   useEffect(() => {
     setLoading(true);
-    api
-      .listExecutions()
-      .then((data) => {
-        if (data && data.length > 0) setExecutions(data);
-        else setExecutions(DEMO_EXECUTIONS);
+    Promise.all([api.listExecutions(), api.getMyWorkflows().catch(() => [])])
+      .then(([execData, workflows]) => {
+        if (execData && execData.length > 0) {
+          const wfMap = new Map(workflows.map((w: any) => [w.id, w.name]));
+          const enriched = execData.map((e: any) => ({
+            ...e,
+            workflow_name: e.workflow_name || wfMap.get(e.workflow_id) || undefined,
+          }));
+          setExecutions(enriched);
+        } else {
+          setExecutions(DEMO_EXECUTIONS);
+        }
       })
       .catch(() => setExecutions(DEMO_EXECUTIONS))
       .finally(() => setLoading(false));
   }, []);
 
   const filtered = statusFilter
-    ? executions.filter((e) => e.status === statusFilter)
+    ? executions.filter((e) =>
+        statusFilter === "completed"
+          ? e.status === "completed" || e.status === "success"
+          : e.status === statusFilter
+      )
     : executions;
 
   return (
@@ -122,7 +141,7 @@ export default function ExecutionsPage() {
       <div className="grid grid-cols-4 gap-4 mb-6">
         {[
           { label: "Total Runs", value: executions.length, color: "bg-primary/10 text-primary" },
-          { label: "Completed", value: executions.filter((e) => e.status === "completed").length, color: "bg-green-50 text-green-600" },
+          { label: "Completed", value: executions.filter((e) => e.status === "completed" || e.status === "success").length, color: "bg-green-50 text-green-600" },
           { label: "Running", value: executions.filter((e) => e.status === "running").length, color: "bg-blue-50 text-blue-600" },
           { label: "Failed", value: executions.filter((e) => e.status === "failed").length, color: "bg-red-50 text-red-600" },
         ].map((stat) => (
@@ -217,7 +236,7 @@ export default function ExecutionsPage() {
                           {exec.started_at ? timeAgo(exec.started_at) : "—"}
                         </td>
                         <td className="px-4 py-3 text-gray-500 font-mono text-xs">
-                          {formatDuration(exec.duration_seconds)}
+                          {formatDuration(exec.duration_seconds, exec.started_at, exec.completed_at)}
                         </td>
                         <td className="px-4 py-3 text-right">
                           <button className="text-xs text-primary hover:underline">

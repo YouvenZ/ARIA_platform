@@ -44,6 +44,10 @@ class ApiClient {
     });
 
     if (!res.ok) {
+      if (res.status === 401) {
+        // Token expired or invalid — clear auth state
+        this.setToken(null);
+      }
       const error = await res.json().catch(() => ({ detail: res.statusText }));
       throw new Error(error.detail || `API Error: ${res.status}`);
     }

@@ -4,7 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 from app.database import get_db
 from app.models import (
-    User, Workflow, MarketplaceListing, Review
+    User, Workflow, MarketplaceListing, Review, WorkflowStatus
 )
 from app.schemas import (
     MarketplaceListingCreate, MarketplaceListingResponse,
@@ -76,7 +76,7 @@ async def create_listing(
         category=data.category,
     )
     db.add(listing)
-    workflow.status = "published"
+    workflow.status = WorkflowStatus.PUBLISHED
     await db.flush()
     await db.refresh(listing)
     return listing

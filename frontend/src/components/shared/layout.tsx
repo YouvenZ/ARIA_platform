@@ -126,7 +126,10 @@ export function TopBar() {
         </button>
         {user && (
           <button
-            onClick={logout}
+            onClick={() => {
+              logout();
+              router.push("/login");
+            }}
             className="text-sm text-gray-500 hover:text-gray-700"
           >
             Sign Out

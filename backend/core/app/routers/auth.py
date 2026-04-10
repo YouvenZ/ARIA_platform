@@ -4,7 +4,7 @@ from sqlalchemy import select
 from app.database import get_db
 from app.models import User
 from app.schemas import UserCreate, UserLogin, UserResponse, TokenResponse
-from app.auth import hash_password, verify_password, create_access_token, create_refresh_token
+from app.auth import hash_password, verify_password, create_access_token, create_refresh_token, get_current_user
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -46,7 +46,6 @@ async def login(data: UserLogin, db: AsyncSession = Depends(get_db)):
 
 @router.get("/me", response_model=UserResponse)
 async def get_me(
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(__import__("app.auth", fromlist=["get_current_user"]).get_current_user),
+    current_user: User = Depends(get_current_user),
 ):
     return current_user
