@@ -1,0 +1,93 @@
+from datetime import datetime
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
+from app.database import get_db
+from app.models import User, Workflow, Execution, ExecutionStatus
+from app.schemas import ExecutionCreate, ExecutionResponse
+from app.auth import get_current_user
+
+router = APIRouter(prefix="/api/executions", tags=["executions"])
+
+
+@router.post("/", response_model=ExecutionResponse, status_code=201)
+async def create_execution(
+    data: ExecutionCreate,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    # Verify workflow exists
+    result = await db.execute(select(Workflow).where(Workflow.id == data.workflow_id))
+    workflow = result.scalar_one_or_none()
+    if not workflow:
+        raise HTTPException(status_code=404, detail="Workflow not found")
+
+    execution = Execution(
+        workflow_id=data.workflow_id,
+        triggered_by=current_user.id,
+        status=ExecutionStatus.QUEUED,
+        inputs=data.inputs,
+    )
+    db.add(execution)
+    workflow.execution_count += 1
+    await db.flush()
+    await db.refresh(execution)
+
+    # In MVP, we simulate execution (Celery integration is for future)
+    execution.status = ExecutionStatus.RUNNING
+    execution.started_at = datetime.utcnow()
+    await db.flush()
+
+    # Simulate completion
+    execution.status = ExecutionStatus.SUCCESS
+    execution.completed_at = datetime.utcnow()
+    execution.outputs = {"result": "Workflow executed successfully", "simulated": True}
+    execution.logs = [
+        {"timestamp": datetime.utcnow().isoformat(), "level": "info", "message": "Execution started"},
+        {"timestamp": datetime.utcnow().isoformat(), "level": "info", "message": "All nodes completed"},
+        {"timestamp": datetime.utcnow().isoformat(), "level": "info", "message": "Execution finished"},
+    ]
+    await db.flush()
+    await db.refresh(execution)
+    return execution
+
+
+@router.get("/", response_model=list[ExecutionResponse])
+async def list_executions(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    workflow_id: str | None = None,
+    status: str | None = None,
+    page: int = Query(1, ge=1),
+    per_page: int = Query(20, ge=1, le=100),
+):
+    query = select(Execution).where(Execution.triggered_by == current_user.id)
+
+    if workflow_id:
+        query = query.where(Execution.workflow_id == workflow_id)
+    if status:
+        query = query.where(Execution.status == status)
+
+    query = query.order_by(Execution.created_at.desc())
+    query = query.offset((page - 1) * per_page).limit(per_page)
+
+    result = await db.execute(query)
+    return result.scalars().all()
+
+
+@router.get("/{execution_id}", response_model=ExecutionResponse)
+async def get_execution(
+    execution_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    result = await db.execute(
+        select(Execution).where(
+            Execution.id == execution_id,
+            Execution.triggered_by == current_user.id,
+        )
+    )
+    execution = result.scalar_one_or_none()
+    if not execution:
+        raise HTTPException(status_code=404, detail="Execution not found")
+    return execution
