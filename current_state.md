@@ -1,7 +1,7 @@
 # ARIA Platform — Current State
 
 > This file is updated iteratively to track completed features, pending work, and known bugs.
-> Last updated: **v0.9.0 — Unicode Fixes, LLM Provider Badge, AI Settings Picker, Workflow Category, Error Boundaries, Alembic Migration**
+> Last updated: **v1.0.0 — Pagination, Shared Components, Setup.ps1 Fix**
 
 ---
 
@@ -282,6 +282,34 @@
 - [x] **Provider field E2E verified** — `test_provider.py` confirms `provider=anthropic` on LLM nodes in live execution
 - [x] **`next build`** — 0 TypeScript errors, 13 pages; Settings page 6.47 → 7.75 kB (AI Provider section confirmed)
 
+### v1.0.0 — Pagination, Shared Components, Setup.ps1 Fix
+
+#### Backend — Paginated API Responses
+- [x] **`PaginatedResponse[T]` generic schema** — `schemas/__init__.py`: `BaseModel, Generic[T]` with `items: list[T]`, `total`, `page`, `page_size`, `pages` fields
+- [x] **`GET /api/workflows/`** — Returns `PaginatedResponse[WorkflowListResponse]` with separate count query via `select(func.count()).select_from(base_query.subquery())`; supports `?page=1&per_page=20`
+- [x] **`GET /api/executions/`** — Returns `PaginatedResponse[ExecutionResponse]` with count query
+- [x] **`GET /api/marketplace/`** — Returns `PaginatedResponse[MarketplaceListingResponse]` with count query
+- [x] **Duplicate `PaginatedResponse` removed** — Found & removed a second `PaginatedResponse(BaseModel)` (no `Generic[T]`) at line 253 of schemas that was overriding the correct generic version, causing `TypeError: cannot be parametrized`
+
+#### Frontend — Shared Components (Code Deduplication)
+- [x] **`components/shared/pipeline-results.tsx`** (new) — Extracted from duplicate code in executions + workflow detail pages:
+  - `NodeResultCard` — Type-specific rendering for llm, pytorch_model, sklearn_model, captum, rule_engine, generic
+  - `PipelineResultsPanel` — Summary pills + node result cards from `outputs.node_results`
+  - `ExecutionResultBanner` — Green card with pipeline metadata and per-node results
+  - Uses HTML entities instead of Unicode literals for cross-platform safety
+- [x] **`components/shared/pagination.tsx`** (new) — Reusable pagination controls: page range with ellipsis, prev/next buttons, "X results - page Y of Z" text
+
+#### Frontend — Paginated API Client & Pages
+- [x] **`lib/api.ts`** — Added `PaginatedResponse<T>` interface; `listWorkflows()`, `browseMarketplace()`, `listExecutions()` now return `PaginatedResponse<any>` with `per_page` param support
+- [x] **`executions/page.tsx`** — Complete rewrite using shared components + pagination state; `loadExecutions(pg)` with `useCallback`; `Pagination` component below table
+- [x] **`workflows/[id]/page.tsx`** — Removed ~200 lines of inline NodeResultCard/ExecutionResultBanner; imports from shared `pipeline-results`; `listExecutions` extracts `.items` from paginated response
+- [x] **`dashboard/page.tsx`** — Updated `listWorkflows()` and `listExecutions()` to extract `.items` from paginated responses
+- [x] **`marketplace/page.tsx`** — Updated `browseMarketplace()` to extract `.items` from paginated response
+
+#### Infrastructure
+- [x] **`setup.ps1` rewritten** — ASCII-only characters (PowerShell 5.1 was double-encoding UTF-8 em-dashes/box-drawing chars); Docker daemon check wrapped in `$ErrorActionPreference="Continue"` to prevent stderr warnings from killing script
+- [x] **Docker rebuild verified** — All 5 containers healthy; API returns paginated JSON; all 4 frontend pages return 200
+
 ---
 
 ## 🔲 TODO (Next Iterations)
@@ -293,7 +321,7 @@
 
 ### Medium Priority (P1)
 - [ ] Workflow version history
-- [ ] Pagination in workflow/execution/marketplace lists
+- [x] ~~Pagination in workflow/execution/marketplace lists~~ (v1.0.0)
 - [ ] XAI visualization components (GradCAM heatmap overlay, SHAP bar chart)
 - [ ] DICOM viewer integration (Cornerstone.js)
 ### Lower Priority (P2)
@@ -331,7 +359,7 @@
 | 15 | ~~Low~~ | ~~LLM node hardcoded to Anthropic / Claude~~ | ✅ Fixed in v0.8.0 — LiteLLM, provider-switchable |
 | 16 | ~~Low~~ | ~~docker-compose.yml `version: "3.9"` triggers deprecation warning~~ | ✅ Fixed in v0.9.0 |
 | 17 | ~~Low~~ | ~~Missing error boundaries in app layout~~ | ✅ Fixed in v0.9.0 — `ErrorBoundary` wraps entire app |
-| 18 | Low | Missing pagination in workflow/execution lists | P1 feature |
+| 18 | ~~Low~~ | ~~Missing pagination in workflow/execution lists~~ | ✅ Fixed in v1.0.0 — PaginatedResponse on all list endpoints |
 | 19 | Low | `litellm` not installed in frontend Dockerfile (workflows/ package is standalone) | Not required — workflows/ not mounted to backend |
 
 ---
