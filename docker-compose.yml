@@ -29,7 +29,19 @@ services:
       - MINIO_SECRET_KEY=ariapassword
       - SECRET_KEY=aria-hackathon-secret-key-change-in-prod
       - CORS_ORIGINS=["http://localhost:3000"]
+      # LLM — LiteLLM provider-agnostic (set LLM_PROVIDER to switch)
+      # Providers: anthropic | openai | ollama | together | groq | gemini | azure
+      - LLM_PROVIDER=${LLM_PROVIDER:-anthropic}
+      - LLM_MODEL=${LLM_MODEL:-}
+      - LLM_API_KEY=${LLM_API_KEY:-}
+      - LLM_BASE_URL=${LLM_BASE_URL:-}
+      - LLM_TIMEOUT=${LLM_TIMEOUT:-60}
+      # Provider-specific keys (used automatically by LiteLLM)
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - TOGETHER_API_KEY=${TOGETHER_API_KEY:-}
+      - GROQ_API_KEY=${GROQ_API_KEY:-}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
     depends_on:
       postgres:
         condition: service_healthy

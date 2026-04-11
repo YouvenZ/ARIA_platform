@@ -1,9 +1,12 @@
 """Seed script to populate the database with demo data.
 
-v0.7.0: Each workflow now includes a full `definition` JSON consumed by
-the ARIA pipeline executor (pytorch_model, sklearn_model, llm, captum,
-rule_engine, dicom_op, hl7_fhir, python, notification nodes).
-Two new workflows demonstrate sequential and parallel LLM chains via Claude.
+v0.8.0: 12 workflows total — 8 original + 4 new v0.8.0 additions:
+  - Workflow 9:  Chest X-Ray Multi-Label DX (DenseNet-121, 15 classes, GradCAM)
+  - Workflow 10: WSI Pathology Slide Analyser (ResNet-50, CLAM attention maps)
+  - Workflow 11: 4-Step Clinical Reasoning Chain (sequential LLM, LiteLLM-powered)
+  - Workflow 12: Sepsis Early Warning 3-Branch Parallel (qSOFA + sklearn + LLM → synthesis)
+
+All LLM nodes now use LiteLLM (provider-agnostic).
 """
 import asyncio
 import random as _rnd
@@ -554,6 +557,323 @@ DEMO_WORKFLOWS = [
             {"source": "vitals_risk","target": "synthesis"},
         ],
     },
+
+    # ── 9. Chest X-Ray Multi-Label DX — DenseNet-121 (NEW v0.8.0) ────────────
+    {
+        "name": "Chest X-Ray Multi-Label DX",
+        "slug": "chest-xray-multi-label-dx",
+        "description": (
+            "DenseNet-121 15-class multi-label chest X-ray diagnosis with GradCAM spatial "
+            "attribution and LLM-generated structured radiology report (ACR guidelines). "
+            "Demonstrates deep learning image analysis with randomly-initialised weights."
+        ),
+        "category": "radiology",
+        "tags": ["radiology", "chest-xray", "densenet", "multi-label", "deep-learning", "GradCAM"],
+        "labels": ["Published", "Open Source"],
+        "definition": {
+            "version": "1.0",
+            "nodes": [
+                {"id": "dicom_in",   "type": "dicom_op",    "label": "DICOM CXR Input",
+                 "config": {"operation": "read", "modality": "CR", "format": "DICOM"}},
+                {"id": "preprocess", "type": "python",       "label": "Normalise & Resize (224×224)",
+                 "config": {"script": "preprocess_cxr.py", "resize": [224, 224], "normalize": True}},
+                {"id": "densenet",   "type": "pytorch_model","label": "DenseNet-121 Multi-Label",
+                 "config": {
+                     "model": "densenet121-chexnet",
+                     "task": "multi-label-classification",
+                     "class_names": [
+                         "No Finding", "Atelectasis", "Cardiomegaly", "Effusion", "Infiltrate",
+                         "Mass", "Nodule", "Pneumonia", "Pneumothorax", "Consolidation",
+                         "Oedema", "Emphysema", "Fibrosis", "Pleural Thickening", "Hernia",
+                     ],
+                     "generate_heatmap": True,
+                     "threshold": 0.12,
+                 }},
+                {"id": "gradcam",    "type": "captum",       "label": "GradCAM Spatial Attribution",
+                 "config": {"method": "GradCAM"}},
+                {"id": "priority",   "type": "rule_engine",  "label": "Urgency Flag",
+                 "config": {
+                     "rules": [
+                         {"condition": "confidence > 0.85", "action": "flag_urgent"},
+                         {"condition": "confidence > 0.5",  "action": "flag_review"},
+                     ]
+                 }},
+                {"id": "report_llm", "type": "llm",          "label": "Structured Radiology Report (LLM)",
+                 "config": {
+                     "system_prompt": (
+                         "You are a board-certified radiologist AI assistant. Generate structured, "
+                         "ACR-compliant radiology reports based on DenseNet-121 chest X-ray analysis."
+                     ),
+                     "prompt": (
+                         "Based on these DenseNet-121 multi-label chest X-ray predictions and "
+                         "GradCAM attribution data, generate a structured radiology report "
+                         "covering findings, impression, and recommendations:"
+                     ),
+                     "template": "radiology_report",
+                 }},
+            ],
+            "edges": [
+                {"source": "dicom_in",  "target": "preprocess"},
+                {"source": "preprocess","target": "densenet"},
+                {"source": "preprocess","target": "gradcam"},
+                {"source": "densenet",  "target": "priority"},
+                {"source": "densenet",  "target": "report_llm"},
+                {"source": "gradcam",   "target": "report_llm"},
+                {"source": "priority",  "target": "report_llm"},
+            ],
+        },
+        "nodes": [
+            {"node_id": "dicom_in",  "type": "dicom_op",    "label": "DICOM CXR Input",         "position_x": 50,  "position_y": 200, "config": {}},
+            {"node_id": "preprocess","type": "python",      "label": "Normalise & Resize",       "position_x": 250, "position_y": 200, "config": {}},
+            {"node_id": "densenet",  "type": "pytorch_model","label": "DenseNet-121",            "position_x": 450, "position_y": 100, "config": {}},
+            {"node_id": "gradcam",   "type": "captum",      "label": "GradCAM",                  "position_x": 450, "position_y": 300, "config": {}},
+            {"node_id": "priority",  "type": "rule_engine", "label": "Urgency Flag",             "position_x": 650, "position_y": 100, "config": {}},
+            {"node_id": "report_llm","type": "llm",         "label": "Radiology Report",         "position_x": 650, "position_y": 300, "config": {}},
+        ],
+        "edges": [
+            {"source": "dicom_in",  "target": "preprocess"},
+            {"source": "preprocess","target": "densenet"},
+            {"source": "preprocess","target": "gradcam"},
+            {"source": "densenet",  "target": "priority"},
+            {"source": "densenet",  "target": "report_llm"},
+            {"source": "gradcam",   "target": "report_llm"},
+            {"source": "priority",  "target": "report_llm"},
+        ],
+    },
+
+    # ── 10. WSI Pathology Slide Analyser — ResNet-50 (NEW v0.8.0) ─────────────
+    {
+        "name": "WSI Pathology Slide Analyser",
+        "slug": "wsi-pathology-slide-analyser",
+        "description": (
+            "Whole slide image (WSI) tumour classifier using ResNet-50 patch-level analysis "
+            "(256×256 tiles), CLAM-style attention maps, and CAP-compliant pathology report "
+            "generated via LLM. Supports adenocarcinoma, SCC, DCIS, ILC, and more."
+        ),
+        "category": "pathology",
+        "tags": ["pathology", "WSI", "resnet", "tumour", "CLAM", "deep-learning", "CAP"],
+        "labels": ["Published", "Peer-Reviewed"],
+        "definition": {
+            "version": "1.0",
+            "nodes": [
+                {"id": "wsi_in",     "type": "dicom_op",    "label": "WSI Input (DICOM/SVS)",
+                 "config": {"operation": "read", "modality": "SM", "format": "SVS"}},
+                {"id": "tiling",     "type": "python",       "label": "Patch Tiling (256×256)",
+                 "config": {"script": "tile_wsi.py", "patch_size": 256, "overlap": 32, "magnification": "20x"}},
+                {"id": "resnet",     "type": "pytorch_model","label": "ResNet-50 Patch Classifier",
+                 "config": {
+                     "model": "resnet50-pathology",
+                     "task": "classification",
+                     "class_names": ["Tumour", "Stroma", "Necrosis", "Inflammatory", "Normal"],
+                     "patch_mode": True,
+                 }},
+                {"id": "aggregation","type": "python",       "label": "Slide Aggregation (MIL)",
+                 "config": {"script": "mil_aggregation.py", "pooling": "attention"}},
+                {"id": "clam_attn",  "type": "captum",       "label": "CLAM Attention Map",
+                 "config": {"method": "GradCAM"}},
+                {"id": "grade_rules","type": "rule_engine",  "label": "WHO Grade Rules",
+                 "config": {
+                     "rules": [
+                         {"condition": "confidence > 0.8", "action": "high_confidence_diagnosis"},
+                         {"condition": "confidence > 0.5", "action": "review_required"},
+                     ]
+                 }},
+                {"id": "path_report","type": "llm",          "label": "CAP Pathology Report (LLM)",
+                 "config": {
+                     "system_prompt": (
+                         "You are a consultant pathologist AI assistant. Generate CAP-compliant "
+                         "pathology reports based on AI-assisted whole slide image analysis. "
+                         "Use precise histopathological terminology."
+                     ),
+                     "prompt": (
+                         "Based on these ResNet-50 WSI patch classification results and CLAM "
+                         "attention map data, generate a structured CAP-compliant pathology report "
+                         "including diagnosis, microscopic description, and staging elements:"
+                     ),
+                     "template": "pathology_report",
+                 }},
+            ],
+            "edges": [
+                {"source": "wsi_in",     "target": "tiling"},
+                {"source": "tiling",     "target": "resnet"},
+                {"source": "resnet",     "target": "aggregation"},
+                {"source": "resnet",     "target": "clam_attn"},
+                {"source": "aggregation","target": "grade_rules"},
+                {"source": "aggregation","target": "path_report"},
+                {"source": "clam_attn", "target": "path_report"},
+                {"source": "grade_rules","target": "path_report"},
+            ],
+        },
+        "nodes": [
+            {"node_id": "wsi_in",     "type": "dicom_op",    "label": "WSI Input",              "position_x": 50,  "position_y": 200, "config": {}},
+            {"node_id": "tiling",     "type": "python",      "label": "Patch Tiling",            "position_x": 230, "position_y": 200, "config": {}},
+            {"node_id": "resnet",     "type": "pytorch_model","label": "ResNet-50 Patches",      "position_x": 410, "position_y": 130, "config": {}},
+            {"node_id": "aggregation","type": "python",      "label": "MIL Aggregation",         "position_x": 590, "position_y": 130, "config": {}},
+            {"node_id": "clam_attn",  "type": "captum",      "label": "CLAM Attention",          "position_x": 410, "position_y": 310, "config": {}},
+            {"node_id": "grade_rules","type": "rule_engine", "label": "WHO Grade Rules",         "position_x": 590, "position_y": 310, "config": {}},
+            {"node_id": "path_report","type": "llm",         "label": "CAP Report",              "position_x": 770, "position_y": 200, "config": {}},
+        ],
+        "edges": [
+            {"source": "wsi_in",     "target": "tiling"},
+            {"source": "tiling",     "target": "resnet"},
+            {"source": "resnet",     "target": "aggregation"},
+            {"source": "resnet",     "target": "clam_attn"},
+            {"source": "aggregation","target": "grade_rules"},
+            {"source": "aggregation","target": "path_report"},
+            {"source": "clam_attn", "target": "path_report"},
+            {"source": "grade_rules","target": "path_report"},
+        ],
+    },
+
+    # ── 11. 4-Step Clinical Reasoning Chain (NEW v0.8.0) ─────────────────────
+    {
+        "name": "4-Step Clinical Reasoning Chain",
+        "slug": "4-step-clinical-reasoning-chain",
+        "description": (
+            "Sequential LLM reasoning chain: (1) Symptom Extraction → (2) Ranked Differential "
+            "Diagnosis → (3) Targeted Investigations → (4) Full Management Plan. "
+            "Each step enriches the context for the next. Fully LiteLLM-powered (provider-agnostic)."
+        ),
+        "category": "cross_specialty",
+        "tags": ["LLM", "clinical-reasoning", "sequential-chain", "differential", "litellm"],
+        "labels": ["Published", "Open Source"],
+        "definition": {
+            "version": "1.0",
+            "nodes": [
+                {"id": "patient_in",   "type": "hl7_fhir",  "label": "Patient Data (FHIR)",
+                 "config": {"resources": ["Patient", "Condition", "Observation", "MedicationStatement"]}},
+                {"id": "llm_extract",  "type": "llm",       "label": "Step 1 — Symptom Extraction",
+                 "config": {
+                     "system_prompt": "You are a clinical data extraction AI. Extract structured symptoms from patient data.",
+                     "prompt": "Extract all presenting symptoms, their severity, duration, and relevant history. Output structured JSON.",
+                     "template": "symptom_extraction",
+                 }},
+                {"id": "llm_diff",     "type": "llm",       "label": "Step 2 — Differential Diagnosis",
+                 "config": {
+                     "system_prompt": "You are a senior physician AI generating evidence-based differential diagnoses.",
+                     "prompt": "Based on the extracted symptoms from Step 1, generate a ranked differential diagnosis list (top 5) with ICD-10 codes and supporting evidence.",
+                     "template": "differential_diagnosis",
+                 }},
+                {"id": "llm_invest",   "type": "llm",       "label": "Step 3 — Investigations",
+                 "config": {
+                     "system_prompt": "You are a clinician recommending targeted investigations.",
+                     "prompt": "Based on the differential diagnoses from Step 2, recommend urgent and routine investigations, imaging, and specialist referrals.",
+                     "template": "investigations",
+                 }},
+                {"id": "llm_mgmt",     "type": "llm",       "label": "Step 4 — Management Plan",
+                 "config": {
+                     "system_prompt": "You are a senior clinician producing a comprehensive, actionable management plan.",
+                     "prompt": "Synthesise the full clinical picture (symptoms, differentials, investigations) into a structured management plan with immediate actions, medications, nursing care, and escalation criteria.",
+                     "template": "management_plan",
+                 }},
+            ],
+            "edges": [
+                {"source": "patient_in", "target": "llm_extract"},
+                {"source": "llm_extract","target": "llm_diff"},
+                {"source": "llm_diff",   "target": "llm_invest"},
+                {"source": "llm_invest", "target": "llm_mgmt"},
+            ],
+        },
+        "nodes": [
+            {"node_id": "patient_in", "type": "hl7_fhir","label": "Patient Data",           "position_x": 50,  "position_y": 200, "config": {}},
+            {"node_id": "llm_extract","type": "llm",     "label": "Symptom Extraction",     "position_x": 250, "position_y": 200, "config": {}},
+            {"node_id": "llm_diff",   "type": "llm",     "label": "Differential Diagnosis", "position_x": 450, "position_y": 200, "config": {}},
+            {"node_id": "llm_invest", "type": "llm",     "label": "Investigations",         "position_x": 650, "position_y": 200, "config": {}},
+            {"node_id": "llm_mgmt",   "type": "llm",     "label": "Management Plan",        "position_x": 850, "position_y": 200, "config": {}},
+        ],
+        "edges": [
+            {"source": "patient_in", "target": "llm_extract"},
+            {"source": "llm_extract","target": "llm_diff"},
+            {"source": "llm_diff",   "target": "llm_invest"},
+            {"source": "llm_invest", "target": "llm_mgmt"},
+        ],
+    },
+
+    # ── 12. 3-Branch Parallel Sepsis Early Warning (NEW v0.8.0) ──────────────
+    {
+        "name": "Sepsis Early Warning — 3-Branch Parallel",
+        "slug": "sepsis-early-warning-3-branch-parallel",
+        "description": (
+            "Three parallel branches — (A) qSOFA rule engine, (B) Sklearn sepsis risk model, "
+            "(C) LLM clinical context analyser — converge into a unified LLM synthesis node. "
+            "Demonstrates parallel DAG execution with multi-modal data fusion."
+        ),
+        "category": "emergency_medicine",
+        "tags": ["sepsis", "qSOFA", "parallel", "early-warning", "emergency", "LLM", "sklearn"],
+        "labels": ["Published", "Peer-Reviewed"],
+        "definition": {
+            "version": "1.0",
+            "nodes": [
+                # FHIR data source (shared)
+                {"id": "fhir_in",       "type": "hl7_fhir",    "label": "Patient FHIR Data",
+                 "config": {"resources": ["Observation", "Condition", "Encounter"]}},
+                # Branch A: qSOFA rule engine
+                {"id": "qsofa_rules",   "type": "rule_engine",  "label": "qSOFA Rule Engine (Branch A)",
+                 "config": {
+                     "rules": [
+                         {"condition": "resp_rate >= 22", "action": "qsofa_rr_positive"},
+                         {"condition": "bp_systolic <= 100", "action": "qsofa_bp_positive"},
+                         {"condition": "gcs < 15", "action": "qsofa_gcs_positive"},
+                     ]
+                 }},
+                # Branch B: Sklearn sepsis risk model
+                {"id": "sepsis_model",  "type": "sklearn_model","label": "Sepsis Risk Model (Branch B)",
+                 "config": {
+                     "model_type": "gradient_boosting",
+                     "task": "classification",
+                     "class_names": ["Low Risk", "Moderate Risk", "Sepsis Likely", "Septic Shock"],
+                     "features": ["heart_rate", "spo2", "bp_systolic", "resp_rate", "temp",
+                                  "wbc", "lactate", "creatinine"],
+                 }},
+                # Branch C: LLM clinical context
+                {"id": "llm_context",   "type": "llm",          "label": "Clinical Context LLM (Branch C)",
+                 "config": {
+                     "system_prompt": "You are an emergency medicine AI assessing sepsis risk from clinical notes.",
+                     "prompt": "Identify sepsis red flags, source of infection, and organ dysfunction indicators from the patient data:",
+                     "template": "sepsis_context",
+                 }},
+                # Convergence: LLM synthesis
+                {"id": "llm_synthesis", "type": "llm",          "label": "Sepsis Synthesis (All Branches)",
+                 "config": {
+                     "system_prompt": (
+                         "You are a senior emergency physician synthesising parallel sepsis screening "
+                         "results. Provide a clear, actionable sepsis bundle recommendation."
+                     ),
+                     "prompt": (
+                         "Synthesise the qSOFA rule engine results, ML sepsis risk score, and "
+                         "clinical context analysis. Determine overall sepsis risk, recommend "
+                         "Hour-1 Sepsis Bundle actions, and define escalation triggers:"
+                     ),
+                     "template": "sepsis_synthesis",
+                 }},
+            ],
+            "edges": [
+                # All branches share FHIR data
+                {"source": "fhir_in",      "target": "qsofa_rules"},
+                {"source": "fhir_in",      "target": "sepsis_model"},
+                {"source": "fhir_in",      "target": "llm_context"},
+                # All converge at synthesis
+                {"source": "qsofa_rules",  "target": "llm_synthesis"},
+                {"source": "sepsis_model", "target": "llm_synthesis"},
+                {"source": "llm_context",  "target": "llm_synthesis"},
+            ],
+        },
+        "nodes": [
+            {"node_id": "fhir_in",      "type": "hl7_fhir",    "label": "FHIR Data",              "position_x": 50,  "position_y": 200, "config": {}},
+            {"node_id": "qsofa_rules",  "type": "rule_engine", "label": "qSOFA Rules (A)",        "position_x": 270, "position_y": 80,  "config": {}},
+            {"node_id": "sepsis_model", "type": "sklearn_model","label": "Sepsis Model (B)",       "position_x": 270, "position_y": 200, "config": {}},
+            {"node_id": "llm_context",  "type": "llm",         "label": "Clinical Context (C)",   "position_x": 270, "position_y": 320, "config": {}},
+            {"node_id": "llm_synthesis","type": "llm",         "label": "Synthesis LLM",          "position_x": 490, "position_y": 200, "config": {}},
+        ],
+        "edges": [
+            {"source": "fhir_in",      "target": "qsofa_rules"},
+            {"source": "fhir_in",      "target": "sepsis_model"},
+            {"source": "fhir_in",      "target": "llm_context"},
+            {"source": "qsofa_rules",  "target": "llm_synthesis"},
+            {"source": "sepsis_model", "target": "llm_synthesis"},
+            {"source": "llm_context",  "target": "llm_synthesis"},
+        ],
+    },
 ]
 
 
@@ -626,12 +946,14 @@ async def seed():
 
         # Create workflows
         author_map = {
-            "radiology": created_users[0],
-            "ophthalmology": created_users[2],
-            "cross_specialty": created_users[3],
-            "nursing": created_users[1],
-            "cardiology": created_users[0],
-            "dermatology": created_users[3],
+            "radiology":         created_users[0],
+            "ophthalmology":     created_users[2],
+            "cross_specialty":   created_users[3],
+            "nursing":           created_users[1],
+            "cardiology":        created_users[0],
+            "dermatology":       created_users[3],
+            "pathology":         created_users[2],
+            "emergency_medicine":created_users[1],
         }
 
         for wf_data in DEMO_WORKFLOWS:

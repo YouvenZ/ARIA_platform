@@ -27,8 +27,20 @@ class Settings(BaseSettings):
     MINIO_SECRET_KEY: str = "ariapassword"
     MINIO_BUCKET: str = "aria-storage"
 
-    # LLM
+    # LLM — LiteLLM provider-agnostic configuration
+    # Set LLM_PROVIDER to switch between: anthropic | openai | ollama | together | groq | gemini | azure
+    LLM_PROVIDER: str = "anthropic"
+    LLM_MODEL: str = ""          # Override model slug; empty = use provider default
+    LLM_API_KEY: str = ""        # Master key; falls back to provider-specific vars below
+    LLM_BASE_URL: str = ""       # Required for Ollama / self-hosted endpoints
+    LLM_TIMEOUT: int = 60
+
+    # Provider-specific API keys (LiteLLM reads these automatically)
     ANTHROPIC_API_KEY: str = ""
+    OPENAI_API_KEY: str = ""
+    TOGETHER_API_KEY: str = ""
+    GROQ_API_KEY: str = ""
+    GEMINI_API_KEY: str = ""
 
     # CORS
     CORS_ORIGINS: list[str] = ["http://localhost:3000"]

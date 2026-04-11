@@ -1,13 +1,19 @@
-"""ARIA Pipeline Executor — v0.7.0
+"""ARIA Pipeline Executor — v0.8.0
 
 Executes workflow node pipelines with:
 - Real ML inference using randomly-initialized weights (demo/PoC)
-- Sequential and parallel LLM chains via Claude (Anthropic API)
+- Sequential and parallel LLM chains via LiteLLM (switchable provider)
 - Rule engine, XAI (Captum-style), DICOM/FHIR, data-transform nodes
 
 The executor reads `workflow.definition` (JSON) and runs nodes in
 topological order. Nodes with no mutual dependencies run in parallel
 via asyncio.gather.
+
+LLM Provider — controlled by environment variables (no code change needed):
+  LLM_PROVIDER   anthropic | openai | ollama | together | groq | gemini | azure
+  LLM_MODEL      Override model slug (e.g. claude-3-opus-20240229)
+  LLM_API_KEY    Master key; falls back to ANTHROPIC_API_KEY / OPENAI_API_KEY
+  LLM_BASE_URL   Required for Ollama / self-hosted endpoints
 """
 
 import asyncio
@@ -269,10 +275,150 @@ def _rule_engine_node(node_id: str, config: dict, context: dict) -> dict:
     }
 
 
-# ── LLM Node (Claude) ─────────────────────────────────────────────────────────
+# ── LLM Provider Config (LiteLLM) ─────────────────────────────────────────────
+
+_PROVIDER_DEFAULTS: dict[str, str] = {
+    "anthropic":  "claude-3-5-haiku-20241022",
+    "openai":     "gpt-4o-mini",
+    "ollama":     "ollama/llama3.1",
+    "together":   "together_ai/mistralai/Mixtral-8x7B-Instruct-v0.1",
+    "azure":      "azure/gpt-4o-mini",
+    "groq":       "groq/llama-3.1-70b-versatile",
+    "gemini":     "gemini/gemini-1.5-flash",
+}
+
+_PROVIDER_KEY_ENV: dict[str, str] = {
+    "anthropic": "ANTHROPIC_API_KEY",
+    "openai":    "OPENAI_API_KEY",
+    "together":  "TOGETHER_API_KEY",
+    "azure":     "AZURE_API_KEY",
+    "groq":      "GROQ_API_KEY",
+    "gemini":    "GEMINI_API_KEY",
+}
+
+
+def _llm_provider() -> str:
+    return os.getenv("LLM_PROVIDER", "anthropic").lower().strip()
+
+
+def _llm_effective_model(config_model: str = "") -> str:
+    """Resolve model: config override → LLM_MODEL env → provider default."""
+    if config_model and config_model not in ("", "auto"):
+        return config_model
+    env_model = os.getenv("LLM_MODEL", "").strip()
+    if env_model:
+        return env_model
+    return _PROVIDER_DEFAULTS.get(_llm_provider(), "claude-3-5-haiku-20241022")
+
+
+def _llm_api_key() -> str:
+    override = os.getenv("LLM_API_KEY", "").strip()
+    if override:
+        return override
+    provider = _llm_provider()
+    env_var = _PROVIDER_KEY_ENV.get(provider, "")
+    return os.getenv(env_var, "").strip() if env_var else ""
+
+
+def _llm_base_url() -> str:
+    return os.getenv("LLM_BASE_URL", "").strip()
+
+
+def _llm_is_configured() -> bool:
+    provider = _llm_provider()
+    if provider == "ollama":
+        return True  # keyless local provider
+    return bool(_llm_api_key())
+
+
+async def _llm_node(node_id: str, config: dict, context: dict) -> dict:
+    """Call LLM via LiteLLM — provider-agnostic, context-enriched completion."""
+    model      = _llm_effective_model(config.get("model", ""))
+    provider   = _llm_provider()
+    api_key    = _llm_api_key() or None
+    base_url   = _llm_base_url() or None
+    timeout    = int(os.getenv("LLM_TIMEOUT", "60"))
+
+    system_prompt: str = config.get(
+        "system_prompt",
+        "You are a helpful clinical AI assistant working within the ARIA healthcare workflow platform. "
+        "Provide concise, accurate, and clinically appropriate responses.",
+    )
+    user_prompt: str = config.get("prompt", config.get("prompt_template", ""))
+    if not user_prompt:
+        user_prompt = (
+            "Analyse the following pipeline results and provide a concise clinical assessment:"
+        )
+
+    # Append upstream context (capped to avoid token bloat)
+    ctx_json = json.dumps(context, indent=2, default=str)[:2500]
+    if context:
+        user_prompt += f"\n\nUpstream pipeline results:\n{ctx_json}"
+
+    if not _llm_is_configured():
+        fallback = _llm_fallback(config, context)
+        return {
+            "node_id": node_id,
+            "type": "llm",
+            "model": model,
+            "provider": provider,
+            "output": fallback,
+            "input_tokens": 0,
+            "output_tokens": len(fallback.split()),
+            "note": f"No API key for provider '{provider}' — using ARIA placeholder text",
+        }
+
+    try:
+        import litellm  # type: ignore
+
+        litellm.drop_params = True  # silently ignore unsupported params per provider
+
+        call_kwargs: dict[str, Any] = {
+            "model": model,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+            "max_tokens": 1024,
+            "temperature": 0.3,
+            "timeout": timeout,
+        }
+        if api_key:
+            call_kwargs["api_key"] = api_key
+        if base_url:
+            call_kwargs["base_url"] = base_url
+
+        response = await asyncio.get_event_loop().run_in_executor(
+            None, lambda: litellm.completion(**call_kwargs)
+        )
+        output_text = response.choices[0].message.content or ""
+        usage = response.usage or type("U", (), {"prompt_tokens": 0, "completion_tokens": 0})()
+        return {
+            "node_id": node_id,
+            "type": "llm",
+            "model": model,
+            "provider": provider,
+            "output": output_text,
+            "input_tokens": getattr(usage, "prompt_tokens", 0),
+            "output_tokens": getattr(usage, "completion_tokens", 0),
+        }
+    except Exception as exc:
+        logger.error("LLM node %s failed (%s/%s): %s", node_id, provider, model, exc)
+        fallback = _llm_fallback(config, context)
+        return {
+            "node_id": node_id,
+            "type": "llm",
+            "model": model,
+            "provider": provider,
+            "output": fallback,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "error": str(exc),
+        }
+
 
 def _llm_fallback(config: dict, context: dict) -> str:
-    """Generate a realistic placeholder when Anthropic key is not configured."""
+    """Generate rich placeholder text when no LLM provider is configured."""
     template = str(config.get("template", config.get("task", "general"))).lower()
 
     # Pick up prediction from upstream nodes if available
@@ -393,77 +539,8 @@ def _llm_fallback(config: dict, context: dict) -> str:
         f"Pipeline processed {n_upstream} upstream node result(s). "
         "Clinical assessment generated based on the provided inputs. "
         "ARIA AI has identified key findings for clinician review.\n\n"
-        "_[Configure `ANTHROPIC_API_KEY` in docker-compose.yml for live Claude generation]_"
+        "_[Configure LLM_PROVIDER + API key in docker-compose.yml for live LLM generation]_"
     )
-
-
-async def _llm_node(node_id: str, config: dict, context: dict) -> dict:
-    """Call Claude (Anthropic) or return a rich placeholder if key is absent."""
-    api_key = os.getenv("ANTHROPIC_API_KEY", "")
-    # Normalise model name — always use a real Claude model slug
-    model = config.get("model", "claude-3-5-haiku-20241022")
-    if "claude" not in model.lower():
-        model = "claude-3-5-haiku-20241022"
-
-    system_prompt: str = config.get(
-        "system_prompt",
-        "You are a helpful clinical AI assistant working within the ARIA healthcare workflow platform. "
-        "Provide concise, accurate, and clinically appropriate responses.",
-    )
-    user_prompt: str = config.get("prompt", config.get("prompt_template", ""))
-    if not user_prompt:
-        user_prompt = (
-            "Analyse the following pipeline results and provide a concise clinical assessment:"
-        )
-
-    # Append upstream context (capped to avoid token bloat)
-    ctx_json = json.dumps(context, indent=2, default=str)[:2500]
-    if context:
-        user_prompt += f"\n\nUpstream pipeline results:\n{ctx_json}"
-
-    if not api_key:
-        fallback = _llm_fallback(config, context)
-        return {
-            "node_id": node_id,
-            "type": "llm",
-            "model": model,
-            "output": fallback,
-            "input_tokens": 0,
-            "output_tokens": len(fallback.split()),
-            "note": "ANTHROPIC_API_KEY not set — using ARIA placeholder text",
-        }
-
-    try:
-        import anthropic  # type: ignore
-
-        client = anthropic.Anthropic(api_key=api_key)
-        response = client.messages.create(
-            model=model,
-            max_tokens=1024,
-            system=system_prompt,
-            messages=[{"role": "user", "content": user_prompt}],
-        )
-        output_text = response.content[0].text if response.content else ""
-        return {
-            "node_id": node_id,
-            "type": "llm",
-            "model": model,
-            "output": output_text,
-            "input_tokens": response.usage.input_tokens,
-            "output_tokens": response.usage.output_tokens,
-        }
-    except Exception as exc:
-        logger.error("LLM node %s failed: %s", node_id, exc)
-        fallback = _llm_fallback(config, context)
-        return {
-            "node_id": node_id,
-            "type": "llm",
-            "model": model,
-            "output": fallback,
-            "input_tokens": 0,
-            "output_tokens": 0,
-            "error": str(exc),
-        }
 
 
 def _generic_node(node_id: str, node_type: str, config: dict, context: dict) -> dict:

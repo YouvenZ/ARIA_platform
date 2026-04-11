@@ -1,7 +1,7 @@
 # ARIA Platform — Current State
 
 > This file is updated iteratively to track completed features, pending work, and known bugs.
-> Last updated: **v0.7.0 — Real Pipeline Executor, LLM Chains (Claude), Rich Result UI**
+> Last updated: **v0.8.0 — LiteLLM Integration, DL Image Analysis Pipelines, Extended Workflow Suite**
 
 ---
 
@@ -199,26 +199,72 @@
 
 ## 🔲 TODO (Next Iterations)
 
+### v0.8.0 — LiteLLM Integration, DL Image Analysis Pipelines, Extended Workflow Suite
+
+#### Backend — LiteLLM Provider-Agnostic LLM
+- [x] **`workflows/llm_config.py`** — Provider-agnostic `llm_completion()` wrapper via LiteLLM
+  - Supports: `anthropic` (claude-3-5-haiku-20241022 default) | `openai` (gpt-4o-mini) | `ollama` (llama3.1, keyless local) | `together` | `groq` | `gemini` | `azure`
+  - All controlled via env vars: `LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_TIMEOUT`
+  - Falls back gracefully to rich clinical placeholder responses when no key is set (demo-safe)
+  - OpenAI-compatible response object (`resp.choices[0].message.content`) — zero workflow code changes
+- [x] **`pipeline_executor.py` LiteLLM migration** — Replaced direct `anthropic` SDK calls with LiteLLM
+  - `_llm_provider()`, `_llm_effective_model()`, `_llm_api_key()`, `_llm_is_configured()` helpers
+  - `_llm_node()` now uses `litellm.completion()` via `asyncio.run_in_executor` (non-blocking)
+  - `provider` field added to all LLM node results
+  - Fallback placeholder updated to mention LiteLLM configuration
+- [x] **`config.py`** — Extended LLM settings: `LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_TIMEOUT`, `OPENAI_API_KEY`, `TOGETHER_API_KEY`, `GROQ_API_KEY`, `GEMINI_API_KEY`
+- [x] **`pyproject.toml`** — Added `litellm>=1.40.0` dependency
+- [x] **`docker-compose.yml`** — Added full LiteLLM env var passthrough (LLM_PROVIDER, LLM_MODEL, LLM_API_KEY, LLM_BASE_URL, LLM_TIMEOUT, ANTHROPIC_API_KEY, OPENAI_API_KEY, TOGETHER_API_KEY, GROQ_API_KEY, GEMINI_API_KEY)
+
+#### Backend — New Clinical Workflow Modules (`workflows/`)
+- [x] **`chest_xray_dx.py`** — 15-class DenseNet-121 multi-label chest X-ray diagnosis
+  - `_cnn_inference()` — multi-label sigmoid over random Gaussian logits (threshold 0.12)
+  - `_gradcam_map()` — spatial GradCAM 14×14 attention map with anatomical region label
+  - `REPORT_PROMPT` → LLM structured radiology report (ACR guidelines)
+  - Returns: `all_findings` list, `urgency_level`, `heatmap`, `radiology_report`
+- [x] **`path_scanner.py`** — WSI whole slide image tumour classifier (ResNet-50 patches)
+  - `_simulate_patch_classification(n_patches)` — Tumor/Stroma/Necrosis/Inflammatory/Normal tile distribution
+  - `_slide_aggregation()` — majority-vote + confidence weighting → 10 tumour type classes
+  - `_attention_region()` — CLAM-style top-attention patch coordinates
+  - CAP-compliant pathology report via LLM; `grade`, `prognosis`, `mitotic_index` fields
+- [x] **`clinical_reasoning_chain.py`** — 4-step sequential LLM reasoning chain
+  - Step 1: Symptom extraction (JSON: chief_complaint, symptoms, vital_signs, risk_factors)
+  - Step 2: Differential diagnosis (ranked differentials with ICD-10 + supporting/against features)
+  - Step 3: Targeted investigations (urgent, routine, imaging, referrals)
+  - Step 4: Full management plan (immediate, medications, nursing, escalation, disposition)
+  - Each step enriches context for the next; all via LiteLLM `llm_completion()`
+- [x] **`parallel_dx_synthesis.py`** — 3-branch parallel multi-modal synthesis
+  - Branch A: ECG risk assessment LLM (rhythm, intervals, ST changes, risk level)
+  - Branch B: Vital signs NEWS2-inspired sklearn risk model (deterministic + ML noise)
+  - Branch C: Symptom triage LLM (urgency, time-sensitive diagnoses)
+  - All 3 branches run via `ThreadPoolExecutor(max_workers=3)` concurrently
+  - Synthesis LLM converges all 3 into composite risk level + action plan
+- [x] **`workflows/__init__.py`** — Registry updated: 17 total workflows (was 13)
+
+#### Backend — Seed Data (12 workflows, up from 8)
+- [x] **Workflow 9: Chest X-Ray Multi-Label DX** — DenseNet-121, 15 classes, GradCAM, LLM radiology report
+- [x] **Workflow 10: WSI Pathology Slide Analyser** — ResNet-50 patches, MIL aggregation, CLAM, CAP report
+- [x] **Workflow 11: 4-Step Clinical Reasoning Chain** — Full sequential LLM chain (LiteLLM-powered)
+- [x] **Workflow 12: Sepsis Early Warning 3-Branch Parallel** — qSOFA rules + sklearn model + LLM context → synthesis LLM
+- [x] **`author_map`** extended for `pathology` and `emergency_medicine` categories
+
+---
+
+## 🔲 TODO (Next Iterations)
+
 ### High Priority (P0)
-- [x] ~~Test full auth flow end-to-end (register → login → dashboard)~~ — AuthProvider handles route guards + redirects
 - [ ] Verify React Flow workflow builder saves to backend
-- [x] ~~Test workflow execution flow~~ — Verified: create execution via API, status transitions queued→running→success, results returned
 - [ ] Generate Alembic initial migration (`alembic revision --autogenerate`)
+- [ ] Run full end-to-end test with v0.8.0 seed (12 workflows)
+- [ ] Rebuild Docker images with `litellm` dependency
 
 ### Medium Priority (P1)
-- [x] ~~Workflow YAML/JSON export & import~~ — JSON export/import added in workflow builder
-- [x] ~~Star/unstar workflows~~ — Star model, API endpoints, frontend toggle button
-- [x] ~~Publish/unpublish workflow lifecycle~~ — Owner-only status toggle via API
-- [x] ~~Reviews on workflow detail~~ — Submission form + rating display
-- [x] ~~Global search~~ — TopBar search → marketplace with URL params
-- [x] ~~Toast notifications~~ — ToastProvider + useToast() system-wide
-- [x] ~~Real pipeline execution~~ — `pipeline_executor.py` with async topological DAG, ML nodes, LLM chains, XAI, rule engine
-- [x] ~~LLM integration~~ — Claude (claude-3-5-haiku-20241022) via Anthropic SDK with graceful fallback
 - [ ] Real Celery task execution (replace asyncio with Celery workers for long-running jobs)
 - [ ] MinIO file upload integration (DICOM, images)
 - [ ] WebSocket execution progress tracking
 - [ ] Workflow version history
-- [x] ~~Public user profile page (`/users/:id`)~~ — Created with user info, stats, published workflows
+- [ ] Frontend: display `provider` field on LLM NodeResultCards
+- [ ] Settings page: LLM provider picker UI (switch between anthropic/openai/ollama)
 
 ### Lower Priority (P2)
 - [ ] XAI visualization components (GradCAM, SHAP, attention maps)
@@ -238,7 +284,7 @@
 
 | # | Severity | Description | Status |
 |---|----------|-------------|--------|
-| 1 | Medium | Execution is simulated — always returns success with mock data | By design for MVP |
+| 1 | Low | Execution is simulated — always returns success with mock data | By design for MVP |
 | 2 | Low | Dashboard uses fallback demo data when backend is unreachable | By design — graceful degradation |
 | 3 | ~~Medium~~ | ~~No Alembic migrations yet — `init_db()` uses `create_all()`~~ | ✅ Fixed — Alembic configured |
 | 4 | Low | Frontend Dockerfile is dev-only (no production build) | Needs multi-stage build |
@@ -252,9 +298,11 @@
 | 12 | ~~Medium~~ | ~~Executions page shows "0 Completed" for "success" status~~ | ✅ Fixed in v0.5.0 |
 | 13 | ~~Medium~~ | ~~Executions page shows "NaN" duration~~ | ✅ Fixed in v0.5.0 |
 | 14 | ~~Low~~ | ~~Profile "Edit Profile" button invisible (white on white)~~ | ✅ Fixed in v0.5.0 |
-| 15 | Low | docker-compose.yml `version: "3.9"` triggers deprecation warning | Harmless, remove `version` key |
-| 16 | Low | Missing error boundaries in app layout | P2 improvement |
-| 17 | Low | Missing pagination in workflow/execution lists | P1 feature |
+| 15 | ~~Low~~ | ~~LLM node hardcoded to Anthropic / Claude~~ | ✅ Fixed in v0.8.0 — LiteLLM, provider-switchable |
+| 16 | Low | docker-compose.yml `version: "3.9"` triggers deprecation warning | Harmless, remove `version` key |
+| 17 | Low | Missing error boundaries in app layout | P2 improvement |
+| 18 | Low | Missing pagination in workflow/execution lists | P1 feature |
+| 19 | Low | `litellm` not installed in frontend Dockerfile (workflows/ package is standalone) | Not required — workflows/ not mounted to backend |
 
 ---
 
