@@ -1,5 +1,9 @@
 """Seed script to populate the database with demo data.
 
+v1.1.0: 100+ workflows — ≥10 per category across all specialties.
+  Added categories: neurology, pediatrics, pharmacy, research, cross_specialty
+  Added multi-modal file upload support (PDF/image/CSV)
+
 v0.8.0: 12 workflows total — 8 original + 4 new v0.8.0 additions:
   - Workflow 9:  Chest X-Ray Multi-Label DX (DenseNet-121, 15 classes, GradCAM)
   - Workflow 10: WSI Pathology Slide Analyser (ResNet-50, CLAM attention maps)
@@ -877,6 +881,690 @@ DEMO_WORKFLOWS = [
 ]
 
 
+def _llm_wf(slug, name, category, tags, description, system_prompt, prompt, labels=None):
+    """Helper to build a compact 2-node LLM workflow definition."""
+    labels = labels or ["Published"]
+    return {
+        "name": name,
+        "slug": slug,
+        "description": description,
+        "category": category,
+        "tags": tags,
+        "labels": labels,
+        "definition": {
+            "version": "1.0",
+            "nodes": [
+                {"id": "input",  "type": "python", "label": "Clinical Input",
+                 "config": {"script": "parse_clinical_input.py"}},
+                {"id": "analyze","type": "llm",    "label": name,
+                 "config": {"system_prompt": system_prompt, "prompt": prompt, "template": slug.replace("-", "_")}},
+            ],
+            "edges": [{"source": "input", "target": "analyze"}],
+        },
+        "nodes": [
+            {"node_id": "input",  "type": "python", "label": "Clinical Input",  "position_x": 50,  "position_y": 200, "config": {}},
+            {"node_id": "analyze","type": "llm",    "label": name,               "position_x": 300, "position_y": 200, "config": {}},
+        ],
+        "edges": [{"source": "input", "target": "analyze"}],
+    }
+
+
+# v1.1.0 additional workflows — ≥10 per specialty category
+V11_WORKFLOWS = [
+
+    # ── CARDIOLOGY (8 more → total 10) ─────────────────────────────────────
+    _llm_wf("chadsvasc-calculator", "CHA₂DS₂-VASc Stroke Risk Calculator", "cardiology",
+            ["cardiology", "atrial-fibrillation", "stroke", "anticoagulation"],
+            "Extracts CHA₂DS₂-VASc score from clinical notes, calculates annual stroke risk, "
+            "and generates anticoagulation recommendation per ESC 2023 guidelines.",
+            "You are a cardiologist specialising in atrial fibrillation and stroke prevention.",
+            "Calculate CHA₂DS₂-VASc score from the following clinical data and recommend anticoagulation therapy:",
+            ["Published", "Peer-Reviewed"]),
+
+    _llm_wf("has-bled-calculator", "HAS-BLED Bleeding Risk Calculator", "cardiology",
+            ["cardiology", "bleeding-risk", "atrial-fibrillation", "anticoagulation"],
+            "Calculates HAS-BLED bleeding risk score for patients on anticoagulation. "
+            "Supports shared decision-making with net clinical benefit analysis.",
+            "You are a haematologist and cardiologist specialised in anticoagulation management.",
+            "Calculate HAS-BLED bleeding risk and provide net clinical benefit vs stroke risk balance:"),
+
+    _llm_wf("stemi-protocol-activator", "STEMI Protocol Activator", "cardiology",
+            ["cardiology", "STEMI", "ACS", "reperfusion", "emergency"],
+            "Identifies STEMI from ECG findings and clinical context. Triggers door-to-balloon "
+            "time pathway and generates cath lab activation checklist.",
+            "You are an interventional cardiologist managing STEMI activation.",
+            "Identify STEMI criteria and generate reperfusion pathway with door-to-balloon checklist:",
+            ["Published", "Peer-Reviewed"]),
+
+    _llm_wf("echo-report-generator", "Echocardiography Report Generator", "cardiology",
+            ["cardiology", "echocardiography", "echo", "ASE", "report"],
+            "Generates structured ASE-compliant echocardiography reports from measurements "
+            "and findings. Includes LV function, valvular disease, and pericardium assessment.",
+            "You are a cardiologist specialised in echocardiography interpretation.",
+            "Generate a structured ASE-compliant echocardiography report from these findings:"),
+
+    _llm_wf("hypertension-manager", "Hypertension Management (ACC/AHA 2017)", "cardiology",
+            ["cardiology", "hypertension", "blood-pressure", "ACC-AHA"],
+            "Stages hypertension per 2017 ACC/AHA guidelines and generates stepwise "
+            "pharmacological therapy recommendations with lifestyle modification advice.",
+            "You are a cardiologist applying ACC/AHA 2017 hypertension guidelines.",
+            "Stage hypertension and generate management plan per ACC/AHA 2017 guidelines:"),
+
+    _llm_wf("lipid-cv-risk-tool", "Lipid & Cardiovascular Risk Tool", "cardiology",
+            ["cardiology", "lipids", "statin", "Framingham", "ACC-AHA"],
+            "Calculates 10-year ASCVD risk (Pooled Cohort Equations) and recommends statin "
+            "intensity per ACC/AHA 2019 guidelines with LDL target identification.",
+            "You are a preventive cardiologist.",
+            "Calculate ASCVD risk and recommend statin therapy per ACC/AHA 2019 guidelines:"),
+
+    _llm_wf("heart-failure-staging", "Heart Failure Staging & Management", "cardiology",
+            ["cardiology", "heart-failure", "NYHA", "GDMT"],
+            "Stages heart failure using NYHA functional class and ACC-AHA staging A-D. "
+            "Generates guideline-directed medical therapy (GDMT) protocol.",
+            "You are a heart failure specialist.",
+            "Stage heart failure and generate GDMT protocol per current ACC/AHA guidelines:"),
+
+    _llm_wf("cardiac-arrest-debrief", "Post-Cardiac Arrest Care Plan", "cardiology",
+            ["cardiology", "cardiac-arrest", "ROSC", "post-cardiac-arrest", "ACLS"],
+            "Guides post-ROSC care including targeted temperature management, coronary angiography "
+            "decision, prognostication, and neurological monitoring.",
+            "You are a critical care cardiologist managing post-cardiac arrest syndrome.",
+            "Generate post-ROSC evidence-based care plan after cardiac arrest:"),
+
+    # ── NEUROLOGY (10 new) ──────────────────────────────────────────────────
+    _llm_wf("nihss-calculator", "NIH Stroke Scale (NIHSS) Calculator", "neurology",
+            ["neurology", "stroke", "NIHSS", "thrombolysis"],
+            "Extracts and calculates NIHSS score from clinical documentation. Determines "
+            "tPA/thrombectomy eligibility and stroke severity classification.",
+            "You are a vascular neurologist.",
+            "Calculate NIHSS score and stroke treatment eligibility from clinical findings:",
+            ["Published", "Peer-Reviewed"]),
+
+    _llm_wf("epilepsy-classifier", "Epilepsy & Seizure Classifier", "neurology",
+            ["neurology", "epilepsy", "seizure", "ILAE", "EEG"],
+            "Classifies seizure type and epilepsy syndrome using ILAE 2017 classification. "
+            "Generates first-line AED recommendations by syndrome.",
+            "You are a consultant neurologist specialised in epilepsy.",
+            "Classify seizure type and epilepsy syndrome, then recommend AED therapy:"),
+
+    _llm_wf("headache-dx-tool", "Headache Diagnosis Tool (ICHD-3)", "neurology",
+            ["neurology", "headache", "migraine", "ICHD-3", "thunderclap"],
+            "Applies ICHD-3 criteria to classify headache type. Uses SNOOP4 red flag screening "
+            "to identify secondary dangerous causes requiring urgent investigation.",
+            "You are a neurologist specialised in headache disorders.",
+            "Classify headache using ICHD-3 and screen for dangerous secondary causes (SNOOP4):"),
+
+    _llm_wf("ms-mri-reader", "Multiple Sclerosis MRI Reader", "neurology",
+            ["neurology", "multiple-sclerosis", "MRI", "McDonald-criteria", "DMT"],
+            "Applies McDonald Criteria 2017 to MRI and clinical findings. Classifies MS type "
+            "and generates disease-modifying therapy (DMT) selection framework.",
+            "You are a neurologist specialised in demyelinating disorders.",
+            "Apply McDonald Criteria 2017 and recommend DMT based on MS classification:"),
+
+    _llm_wf("parkinson-assessment", "Parkinson's Disease Assessment", "neurology",
+            ["neurology", "Parkinson", "tremor", "dopamine", "MDS-UPDRS"],
+            "Applies UK PD Brain Bank criteria for diagnosis. Stages disease with Hoehn & Yahr. "
+            "Generates dopaminergic therapy initiation and titration guidance.",
+            "You are a movement disorder neurologist.",
+            "Assess Parkinson's disease diagnosis and generate management plan:"),
+
+    _llm_wf("dementia-screen", "Dementia Screening & Staging", "neurology",
+            ["neurology", "dementia", "Alzheimer", "MMSE", "MoCA", "CDR"],
+            "Applies DSM-5 criteria for neurocognitive disorder. Analyses cognitive screening scores "
+            "(MMSE/MoCA) and generates investigation and management pathway.",
+            "You are a geriatric neurologist specialised in dementia.",
+            "Screen for dementia and generate investigation and management pathway:"),
+
+    _llm_wf("peripheral-nerve-study", "Peripheral Nerve Study Interpretation", "neurology",
+            ["neurology", "NCS", "EMG", "peripheral-neuropathy", "nerve"],
+            "Interprets nerve conduction study (NCS) and EMG findings. Classifies neuropathy "
+            "pattern (axonal/demyelinating/mixed) and generates differential diagnosis.",
+            "You are a clinical neurophysiologist.",
+            "Interpret NCS/EMG findings and classify peripheral nerve disorder:"),
+
+    _llm_wf("spinal-cord-syndrome", "Spinal Cord Syndrome Classifier", "neurology",
+            ["neurology", "spinal-cord", "ASIA", "myelopathy"],
+            "Classifies spinal cord injury level and syndrome using ASIA impairment scale. "
+            "Identifies incomplete vs complete injury and generates acute management.",
+            "You are a spinal cord injury specialist.",
+            "Classify spinal cord syndrome and generate ASIA-graded management plan:"),
+
+    _llm_wf("intracranial-pressure-monitor", "ICP Monitoring & Management", "neurology",
+            ["neurology", "ICP", "intracranial-hypertension", "neurocritical"],
+            "Applies BTF guidelines for raised ICP management. Generates tiered therapy "
+            "protocol: positioning, osmotherapy, hyperventilation, decompressive craniectomy.",
+            "You are a neurocritical care specialist.",
+            "Manage raised ICP using BTF tiered therapy protocol based on clinical data:"),
+
+    _llm_wf("neuro-status-exam", "Neurological Status Examination Report", "neurology",
+            ["neurology", "examination", "cranial-nerves", "neurological-exam"],
+            "Generates a structured neurological examination report from clinical findings. "
+            "Covers consciousness, cranial nerves, motor, sensory, cerebellar, and gait.",
+            "You are a neurologist documenting a structured neurological examination.",
+            "Generate a structured neurological examination report from these clinical findings:"),
+
+    _llm_wf("tia-risk-assessment", "TIA Risk Assessment (ABCD²)", "neurology",
+            ["neurology", "TIA", "ABCD2", "stroke-prevention"],
+            "Calculates ABCD² score for TIA recurrence risk. Generates urgent investigation "
+            "checklist and secondary prevention plan per NICE NG128.",
+            "You are a stroke neurologist.",
+            "Calculate ABCD² score and generate TIA investigation and prevention plan:"),
+
+    # ── RADIOLOGY (8 more → total 10) ──────────────────────────────────────
+    _llm_wf("ct-head-reader", "CT Head Interpretation Tool", "radiology",
+            ["radiology", "CT", "head", "neuroradiology", "haemorrhage"],
+            "Structures CT head reporting: identifies haematoma, midline shift, herniation, "
+            "infarction, and hydrocephalus. Applies ASPECTS scoring for ischaemic stroke.",
+            "You are a consultant neuroradiologist.",
+            "Interpret CT head findings and generate structured radiology report with ASPECTS if applicable:",
+            ["Published"]),
+
+    _llm_wf("mri-brain-reader", "MRI Brain Interpretation Tool", "radiology",
+            ["radiology", "MRI", "brain", "neuroradiology", "FLAIR"],
+            "Structures MRI brain reporting across sequences (T1, T2, FLAIR, DWI, T1+Gd). "
+            "Identifies lesion characteristics, suggests differential diagnosis.",
+            "You are a consultant neuroradiologist interpreting brain MRI.",
+            "Interpret MRI brain findings across sequences and generate structured report:"),
+
+    _llm_wf("bone-fracture-classifier", "Bone Fracture Classification", "radiology",
+            ["radiology", "fracture", "orthopaedics", "X-ray", "trauma"],
+            "Classifies fracture pattern, displacement, and severity. Applies relevant "
+            "anatomical classification systems (AO, Neer, Garden, Weber, Ottawa rules).",
+            "You are a musculoskeletal radiologist.",
+            "Classify fracture pattern and generate management recommendation:"),
+
+    _llm_wf("pe-ctpa-reader", "CTPA Pulmonary Embolism Reader", "radiology",
+            ["radiology", "pulmonary-embolism", "CTPA", "Wells", "DVT"],
+            "Interprets CTPA findings for PE: clot burden (Qanadli score), right heart strain, "
+            "generates risk stratification and anticoagulation recommendation.",
+            "You are a chest radiologist interpreting CTPA for pulmonary embolism.",
+            "Interpret CTPA findings and generate PE diagnosis with Qanadli score and risk stratification:"),
+
+    _llm_wf("liver-lesion-characterizer", "Liver Lesion Characterisation (LI-RADS)", "radiology",
+            ["radiology", "liver", "LI-RADS", "HCC", "MRI"],
+            "Applies LI-RADS v2018 criteria to characterise liver lesions on CT/MRI. "
+            "Generates category (LR-1 to LR-M) and surveillance/biopsy recommendation.",
+            "You are a hepatic radiologist applying LI-RADS criteria.",
+            "Apply LI-RADS criteria and categorise liver lesion with management recommendation:"),
+
+    _llm_wf("mammography-screener", "Mammography Screening Report (BI-RADS)", "radiology",
+            ["radiology", "mammography", "breast", "BI-RADS", "screening"],
+            "Applies ACR BI-RADS 5th edition criteria to mammography and ultrasound breast "
+            "findings. Calculates category (0-6) and generates recall recommendation.",
+            "You are a breast radiologist applying ACR BI-RADS criteria.",
+            "Apply BI-RADS criteria and generate mammography report with recall recommendation:"),
+
+    _llm_wf("spine-mri-reader", "Spine MRI Interpretation Tool", "radiology",
+            ["radiology", "spine", "MRI", "disc", "myelopathy"],
+            "Structures spine MRI reporting: disc herniation grading, foraminal stenosis, "
+            "cord signal changes, and surgical decompression candidacy.",
+            "You are a musculoskeletal and neuroradiologist interpreting spine MRI.",
+            "Interpret spine MRI and generate structured report with surgical candidacy assessment:"),
+
+    _llm_wf("thyroid-us-tirads", "Thyroid Ultrasound (TI-RADS)", "radiology",
+            ["radiology", "thyroid", "ultrasound", "TI-RADS", "nodule"],
+            "Applies ACR TI-RADS 2017 criteria to thyroid nodule ultrasound findings. "
+            "Assigns point score, TI-RADS level, and FNA biopsy threshold.",
+            "You are a radiologist applying ACR TI-RADS criteria for thyroid nodule assessment.",
+            "Apply ACR TI-RADS criteria and generate thyroid nodule management recommendation:"),
+
+    # ── PATHOLOGY (9 more → total 10) ──────────────────────────────────────
+    _llm_wf("cbc-interpreter", "Complete Blood Count (CBC) Interpreter", "pathology",
+            ["pathology", "haematology", "CBC", "FBC", "anaemia"],
+            "Interprets full blood count results: classifies anaemia by morphology, identifies "
+            "cytopaenias, flags haematological malignancy patterns.",
+            "You are a haematologist interpreting CBC/FBC results.",
+            "Interpret CBC results and classify cytopaenias with differential diagnosis:",
+            ["Published"]),
+
+    _llm_wf("coagulation-panel", "Coagulation Panel Interpretation", "pathology",
+            ["pathology", "coagulation", "PT", "APTT", "INR", "DIC"],
+            "Interprets PT, APTT, INR, fibrinogen, D-dimer, and mixing studies. "
+            "Classifies coagulopathy pattern and identifies DIC criteria.",
+            "You are a haematologist specialised in coagulation disorders.",
+            "Interpret coagulation panel and classify coagulopathy pattern:"),
+
+    _llm_wf("metabolic-panel-reader", "Metabolic Panel Interpretation", "pathology",
+            ["pathology", "biochemistry", "u&e", "LFT", "metabolic-panel"],
+            "Interprets electrolytes, renal function (eGFR), liver function tests, and "
+            "glucose. Flags critical values and generates clinical interpretation.",
+            "You are a clinical biochemist and internist.",
+            "Interpret metabolic panel results and identify abnormalities with clinical correlation:"),
+
+    _llm_wf("urinalysis-interpreter", "Urinalysis & Urine Culture Report", "pathology",
+            ["pathology", "urinalysis", "UTI", "renal", "dipstick"],
+            "Interprets dipstick urinalysis, microscopy, and culture/sensitivity results. "
+            "Classifies UTI vs contamination vs renal pathology.",
+            "You are a clinical microbiologist and nephrologist.",
+            "Interpret urinalysis and urine culture results with UTI management recommendation:"),
+
+    _llm_wf("thyroid-panel-interpreter", "Thyroid Function Tests Interpreter", "pathology",
+            ["pathology", "thyroid", "TSH", "T4", "hyperthyroidism", "hypothyroidism"],
+            "Interprets TSH, free T4, free T3, and thyroid antibodies. Classifies thyroid "
+            "dysfunction type and generates initial management pathway.",
+            "You are an endocrinologist and clinical biochemist.",
+            "Interpret thyroid function tests and classify thyroid disorder with management:"),
+
+    _llm_wf("cardiac-biomarkers", "Cardiac Biomarkers Interpretation", "pathology",
+            ["pathology", "cardiology", "troponin", "BNP", "ACS", "heart-failure"],
+            "Interprets high-sensitivity troponin rise/fall pattern, BNP/NT-proBNP, CK-MB "
+            "for ACS diagnosis vs myocarditis vs heart failure.",
+            "You are a cardiologist interpreting cardiac biomarker results.",
+            "Interpret cardiac biomarkers and generate ACS diagnosis and management pathway:"),
+
+    _llm_wf("tumor-markers-panel", "Tumour Markers Interpretation", "pathology",
+            ["pathology", "oncology", "tumour-markers", "PSA", "CA125", "CEA"],
+            "Interprets tumour markers (PSA, CA-125, CEA, AFP, CA 19-9, LDH) in clinical "
+            "context. Differentiates screening from monitoring and identifies false positives.",
+            "You are an oncologist interpreting tumour marker results.",
+            "Interpret tumour markers in clinical context with diagnostic and monitoring guidance:"),
+
+    _llm_wf("microbiology-report", "Microbiology Culture Report Interpreter", "pathology",
+            ["pathology", "microbiology", "culture", "sensitivity", "antibiotic"],
+            "Interprets blood, wound, sputum, and CSF culture results. Identifies organisms, "
+            "resistance patterns (ESBL, MRSA, CPE) and generates targeted antibiotic therapy.",
+            "You are a clinical microbiologist.",
+            "Interpret microbiology culture and sensitivity report and recommend targeted therapy:"),
+
+    _llm_wf("blood-gas-analyser", "Arterial Blood Gas Analyser", "pathology",
+            ["pathology", "blood-gas", "ABG", "respiratory", "acid-base"],
+            "Performs full ABG interpretation: oxygenation (A-a gradient), acid-base balance, "
+            "compensation, and oximetry gap. Generates step-by-step systematic analysis.",
+            "You are a respiratory physician and intensivist interpreting ABG results.",
+            "Perform systematic ABG interpretation and generate clinical management:"),
+
+    # ── NURSING (9 more → total 10) ────────────────────────────────────────
+    _llm_wf("braden-scale-assessor", "Braden Scale Pressure Injury Risk", "nursing",
+            ["nursing", "pressure-injury", "Braden-scale", "skin", "wound-prevention"],
+            "Calculates Braden Scale score from 6 subscales (sensory perception, moisture, "
+            "activity, mobility, nutrition, friction/shear). Generates prevention protocol.",
+            "You are a tissue viability nurse applying Braden Scale.",
+            "Calculate Braden Scale score and generate pressure injury prevention protocol:",
+            ["Published"]),
+
+    _llm_wf("morse-fall-scale", "Morse Fall Scale Assessment", "nursing",
+            ["nursing", "falls", "Morse-scale", "fall-prevention", "safety"],
+            "Calculates Morse Fall Scale score and generates individualised fall prevention "
+            "plan including environmental, medication review, and patient education elements.",
+            "You are a nursing safety specialist applying Morse Fall Scale.",
+            "Calculate Morse Fall Scale score and generate fall prevention care plan:"),
+
+    _llm_wf("pain-assessment-tool", "Comprehensive Pain Assessment Tool", "nursing",
+            ["nursing", "pain", "NRS", "pain-management", "analgesic-ladder"],
+            "Performs comprehensive pain assessment using NRS, PQRST characteristics, "
+            "and pain-specific scales. Generates WHO analgesic ladder management plan.",
+            "You are a pain management nurse specialist.",
+            "Perform comprehensive pain assessment and generate WHO analgesic ladder plan:"),
+
+    _llm_wf("fluid-balance-calculator", "Fluid Balance & Hydration Assessment", "nursing",
+            ["nursing", "fluid-balance", "hydration", "IV-fluids", "catheter"],
+            "Calculates daily fluid balance (intake vs output). Identifies positive/negative "
+            "balance trends and generates IV fluid management recommendations.",
+            "You are a critical care nurse managing fluid balance.",
+            "Calculate fluid balance and generate fluid management recommendations:"),
+
+    _llm_wf("wound-assessment-tool", "Wound Assessment & Dressing Plan", "nursing",
+            ["nursing", "wound", "tissue-viability", "dressing", "healing"],
+            "Assesses wound using TIME framework (Tissue, Infection, Moisture, Edge). "
+            "Generates wound care plan with appropriate dressing product selection.",
+            "You are a tissue viability nurse performing wound assessment.",
+            "Assess wound using TIME framework and generate wound care and dressing plan:"),
+
+    _llm_wf("care-plan-generator", "Nursing Care Plan Generator", "nursing",
+            ["nursing", "care-plan", "nursing-process", "NANDA", "NIC"],
+            "Generates individualised nursing care plan using NANDA nursing diagnoses, "
+            "NIC interventions, and NOC outcomes framework.",
+            "You are a registered nurse developing an individualised patient care plan.",
+            "Generate a structured nursing care plan with NANDA diagnoses and NIC interventions:"),
+
+    _llm_wf("sepsis-six-bundle", "Sepsis Six Bundle Checklist", "nursing",
+            ["nursing", "sepsis", "sepsis-six", "bundle", "THINK-SEPSIS"],
+            "Generates Sepsis Six bundle checklist with nursing actions and timing targets. "
+            "Includes blood cultures, IV antibiotics, O2, fluids, lactate, and urine output.",
+            "You are an emergency or critical care nurse managing a sepsis alert.",
+            "Generate Sepsis Six bundle actions with nursing checklist and time targets:"),
+
+    _llm_wf("sbar-handover-tool", "SBAR Clinical Handover Tool", "nursing",
+            ["nursing", "handover", "SBAR", "communication", "patient-safety"],
+            "Structures clinical handover using SBAR (Situation, Background, Assessment, "
+            "Recommendation) format. Ensures complete and safe information transfer.",
+            "You are a nurse structuring a clinical handover using SBAR format.",
+            "Generate structured SBAR handover communication from clinical information provided:"),
+
+    _llm_wf("nutritional-assessment", "Nutritional Assessment (MUST Score)", "nursing",
+            ["nursing", "nutrition", "MUST", "malnutrition", "dietitian"],
+            "Calculates MUST (Malnutrition Universal Screening Tool) score. Generates "
+            "nutritional care plan and dietitian referral threshold.",
+            "You are a nutrition nurse applying MUST screening tool.",
+            "Calculate MUST score and generate nutritional care plan:"),
+
+    # ── EMERGENCY MEDICINE (9 more → total 10) ─────────────────────────────
+    _llm_wf("trauma-primary-survey", "ATLS Trauma Primary Survey", "emergency",
+            ["emergency", "trauma", "ATLS", "ABCDE", "primary-survey"],
+            "Guides systematic ATLS primary survey (cABCDE) with findings and interventions. "
+            "Identifies life-threatening injuries and generates immediate management actions.",
+            "You are an ATLS-trained emergency physician performing a trauma primary survey.",
+            "Perform systematic ATLS primary survey and generate immediate management actions:",
+            ["Published", "Peer-Reviewed"]),
+
+    _llm_wf("anaphylaxis-protocol", "Anaphylaxis Recognition & Management", "emergency",
+            ["emergency", "anaphylaxis", "adrenaline", "allergy"],
+            "Identifies anaphylaxis criteria (NIAID/FAAN). Generates adrenaline dosing, "
+            "fluid resuscitation, and biphasic reaction monitoring protocol.",
+            "You are an emergency physician managing anaphylaxis.",
+            "Identify anaphylaxis and generate adrenaline dosing and management protocol:"),
+
+    _llm_wf("aki-staging-tool", "Acute Kidney Injury Staging (KDIGO)", "emergency",
+            ["emergency", "AKI", "KDIGO", "renal", "nephrology"],
+            "Stages AKI using KDIGO criteria (creatinine rise + urine output). Identifies "
+            "pre-renal/intrinsic/post-renal causes and generates management pathway.",
+            "You are a nephrologist and emergency physician assessing AKI.",
+            "Stage AKI using KDIGO criteria and generate investigation and management pathway:"),
+
+    _llm_wf("poisoning-triage-tool", "Poisoning & Overdose Triage", "emergency",
+            ["emergency", "poisoning", "overdose", "toxicology", "TOXBASE"],
+            "Triages poisoning/overdose by toxidrome identification. Generates TOXBASE-aligned "
+            "decontamination, antidote, and supportive care recommendations.",
+            "You are an emergency physician and toxicologist managing poisoning.",
+            "Identify toxidrome and generate poisoning management with antidote recommendations:"),
+
+    _llm_wf("chest-pain-risk-stratifier", "Chest Pain Risk Stratification (HEART/TIMI)", "emergency",
+            ["emergency", "cardiology", "chest-pain", "ACS", "HEART-score", "TIMI"],
+            "Calculates HEART and TIMI scores for chest pain risk stratification. Generates "
+            "admit/discharge/accelerated protocol pathway decision.",
+            "You are an emergency physician stratifying chest pain for ACS.",
+            "Calculate HEART/TIMI score and generate ACS chest pain management pathway:"),
+
+    _llm_wf("dyspnoea-differential", "Acute Dyspnoea Differential Diagnosis", "emergency",
+            ["emergency", "dyspnoea", "shortness-of-breath", "differential-diagnosis"],
+            "Generates systematic differential for acute dyspnoea using PASTE mnemonic. "
+            "Applies BTS/NICE criteria for asthma, PE, AHF, COPD, and pneumonia.",
+            "You are an emergency physician assessing acute dyspnoea.",
+            "Generate differential diagnosis for acute dyspnoea and recommend management:"),
+
+    _llm_wf("altered-conscious-assessment", "Altered Consciousness Assessment", "emergency",
+            ["emergency", "consciousness", "GCS", "coma", "delirium"],
+            "Assesses altered consciousness using GCS, AVPU, and AEIOU-TIPS causes. "
+            "Generates urgent investigation and stabilisation pathways.",
+            "You are an emergency physician assessing reduced consciousness.",
+            "Assess altered consciousness systematically and generate urgent management:"),
+
+    _llm_wf("major-haemorrhage-protocol", "Major Haemorrhage Protocol", "emergency",
+            ["emergency", "haemorrhage", "transfusion", "MTP", "damage-control"],
+            "Activates major haemorrhage protocol with 1:1:1 resuscitation ratios. "
+            "Guides tranexamic acid, FFP/platelets and damage control surgery thresholds.",
+            "You are an emergency physician and trauma surgeon managing major haemorrhage.",
+            "Generate major haemorrhage protocol with transfusion and thresholds:"),
+
+    _llm_wf("paediatric-emergency-triage", "Paediatric Emergency Triage & PEWS", "emergency",
+            ["emergency", "paediatrics", "PEWS", "triage", "children"],
+            "Applies PEWS to deteriorating paediatric patients. Generates age-appropriate "
+            "emergency response pathway with paediatric drug doses.",
+            "You are a paediatric emergency physician.",
+            "Apply PEWS and generate paediatric emergency management pathway:"),
+
+    # ── PHARMACY (8 more → total 10) ────────────────────────────────────────
+    _llm_wf("renal-dose-adjustment", "Renal Dose Adjustment Calculator", "pharmacy",
+            ["pharmacy", "renal", "eGFR", "dose-adjustment", "CKD"],
+            "Adjusts medication doses for renal impairment using eGFR/CrCl. Applies "
+            "BNF/Renal Drug Database criteria for dose reduction or avoidance.",
+            "You are a clinical pharmacist specialised in renal dose adjustment.",
+            "Calculate eGFR and recommend dose adjustments for renally cleared medications:",
+            ["Published"]),
+
+    _llm_wf("hepatic-dose-adjustment", "Hepatic Dose Adjustment (Child-Pugh)", "pharmacy",
+            ["pharmacy", "liver", "Child-Pugh", "hepatic-impairment", "dose"],
+            "Calculates Child-Pugh score for hepatic function. Adjusts drug doses for "
+            "hepatic metabolism based on hepatic impairment classification.",
+            "You are a clinical pharmacist adjusting doses for hepatic impairment.",
+            "Calculate Child-Pugh score and recommend hepatic dose adjustments:"),
+
+    _llm_wf("anticoagulation-manager", "Anticoagulation Management Tool", "pharmacy",
+            ["pharmacy", "anticoagulation", "warfarin", "DOAC", "INR"],
+            "Manages anticoagulation therapy: warfarin INR dose adjustment (Fennerty nomogram), "
+            "DOAC selection by indication, reversal agents, and bridging protocol.",
+            "You are an anticoagulation specialist and clinical pharmacist.",
+            "Generate anticoagulation management plan with dose adjustment and monitoring:"),
+
+    _llm_wf("chemotherapy-dose-calc", "Chemotherapy Dose Calculator", "pharmacy",
+            ["pharmacy", "oncology", "chemotherapy", "BSA", "AUC"],
+            "Calculates chemotherapy doses by BSA (Mosteller/DuBois) and AUC (Calvert formula). "
+            "Identifies dose-modifying toxicity and performance status eligibility.",
+            "You are an oncology pharmacist calculating chemotherapy doses.",
+            "Calculate chemotherapy doses and generate toxicity management guidance:"),
+
+    _llm_wf("pain-ladder-prescriber", "WHO Analgesic Ladder Prescriber", "pharmacy",
+            ["pharmacy", "pain", "opioid", "analgesic-ladder", "WHO"],
+            "Applies WHO 3-step analgesic ladder for cancer and chronic pain. Generates "
+            "opioid conversion, breakthrough dose, and side effect management protocol.",
+            "You are a palliative care pharmacist applying the WHO analgesic ladder.",
+            "Generate WHO analgesic ladder pain management plan with opioid dosing:"),
+
+    _llm_wf("antibiotic-stewardship", "Antibiotic Stewardship System", "pharmacy",
+            ["pharmacy", "antibiotics", "stewardship", "antimicrobial", "PK-PD"],
+            "Reviews empirical antibiotic choice against local resistance patterns. Applies "
+            "ESKAPE pathogen criteria, de-escalation triggers and IV-to-oral switching.",
+            "You are an antimicrobial stewardship pharmacist.",
+            "Review antibiotic prescriptions and generate stewardship recommendations:"),
+
+    _llm_wf("tpn-calculator", "Total Parenteral Nutrition (TPN) Calculator", "pharmacy",
+            ["pharmacy", "TPN", "parenteral-nutrition", "electrolytes", "ICU"],
+            "Calculates TPN requirements by weight and metabolic state. Generates macronutrient "
+            "and electrolyte composition with monitoring schedule.",
+            "You are a clinical nutrition pharmacist calculating TPN requirements.",
+            "Calculate TPN macronutrient and electrolyte requirements with monitoring plan:"),
+
+    _llm_wf("narrow-therapeutic-index", "Narrow Therapeutic Index Drug Monitor", "pharmacy",
+            ["pharmacy", "NTI", "therapeutic-drug-monitoring", "TDM", "vancomycin"],
+            "Monitors narrow therapeutic index drugs (vancomycin, gentamicin, digoxin, phenytoin, "
+            "lithium). Calculates dose adjustment from drug levels using PK principles.",
+            "You are a clinical pharmacist performing therapeutic drug monitoring.",
+            "Interpret drug levels and calculate dose adjustment using PK principles:"),
+
+    # ── PEDIATRICS (9 more → total 10) ─────────────────────────────────────
+    _llm_wf("apgar-scorer", "APGAR Score & Newborn Resuscitation", "pediatrics",
+            ["pediatrics", "neonatal", "APGAR", "NRP", "newborn"],
+            "Calculates APGAR scores at 1, 5, and 10 minutes. Guides NRP neonatal resuscitation "
+            "steps and escalation to therapeutic hypothermia for HIE.",
+            "You are a neonatologist performing newborn assessment and resuscitation.",
+            "Calculate APGAR scores and generate NRP resuscitation pathway:",
+            ["Published"]),
+
+    _llm_wf("pews-calculator", "Pediatric Early Warning Score (PEWS)", "pediatrics",
+            ["pediatrics", "PEWS", "early-warning", "deterioration"],
+            "Calculates PEWS from age-specific vital signs and behaviour. Triggers escalation "
+            "pathway with DRSABC assessment for deteriorating paediatric patients.",
+            "You are a paediatric emergency physician applying PEWS.",
+            "Calculate PEWS and generate escalation pathway:"),
+
+    _llm_wf("broselow-dosing", "Broselow Emergency Drug Dosing", "pediatrics",
+            ["pediatrics", "Broselow", "emergency-dosing", "resuscitation"],
+            "Provides weight-based emergency drug dosing using Broselow categories. Generates "
+            "complete resuscitation drug sheet for paediatric emergencies.",
+            "You are a paediatric emergency physician calculating weight-based drug doses.",
+            "Generate complete paediatric emergency drug dose sheet based on weight or age:"),
+
+    _llm_wf("immunization-tracker", "Immunisation Schedule Tracker", "pediatrics",
+            ["pediatrics", "immunisation", "vaccination", "WHO", "schedule"],
+            "Checks child's vaccination status against WHO/national schedule. Identifies "
+            "missed doses, catch-up requirements, and contraindications.",
+            "You are a paediatric immunisation specialist.",
+            "Review vaccination history against schedule and generate catch-up plan:"),
+
+    _llm_wf("neonatal-jaundice-tool", "Neonatal Jaundice Management", "pediatrics",
+            ["pediatrics", "neonatal", "jaundice", "bilirubin", "phototherapy"],
+            "Uses Bhutani nomogram/NICE NG98 thresholds for phototherapy and exchange "
+            "transfusion decisions based on bilirubin, gestational age, and risk factors.",
+            "You are a neonatologist managing neonatal jaundice.",
+            "Determine phototherapy/exchange transfusion threshold using Bhutani/NICE criteria:"),
+
+    _llm_wf("developmental-milestones", "Developmental Milestones Assessment", "pediatrics",
+            ["pediatrics", "development", "milestones", "gross-motor", "language"],
+            "Assesses developmental milestones across 4 domains (gross motor, fine motor, "
+            "language, social). Flags delays and generates referral pathways.",
+            "You are a developmental paediatrician.",
+            "Assess developmental milestones and identify delays with referral pathway:"),
+
+    _llm_wf("paediatric-sepsis", "Paediatric Sepsis & SIRS Recognition", "pediatrics",
+            ["pediatrics", "sepsis", "SIRS", "IPSCC", "paediatric"],
+            "Applies IPSCC criteria for paediatric sepsis with age-specific vital sign thresholds. "
+            "Generates fluid resuscitation and antibiotic protocol for paediatric sepsis.",
+            "You are a paediatric intensivist.",
+            "Assess paediatric sepsis criteria and generate resuscitation and antibiotic plan:"),
+
+    _llm_wf("fever-triage-child", "Paediatric Fever Triage (NICE)", "pediatrics",
+            ["pediatrics", "fever", "NICE", "traffic-light", "infection"],
+            "Applies NICE NG143 traffic light system for febrile child. "
+            "Identifies high-risk features, investigation thresholds, and safety netting.",
+            "You are a paediatric emergency physician applying NICE fever guidelines.",
+            "Apply NICE traffic light system and generate fever management pathway:"),
+
+    _llm_wf("paediatric-nutrition", "Paediatric Malnutrition Assessment (MUAC)", "pediatrics",
+            ["pediatrics", "nutrition", "MUAC", "malnutrition", "WHO-IMAM"],
+            "Grades paediatric malnutrition using MUAC, WHZ, and IMAM protocol. "
+            "Generates therapeutic feeding protocol (RUTF/F-75/F-100).",
+            "You are a paediatric nutritionist and global health specialist.",
+            "Grade malnutrition and generate WHO IMAM therapeutic feeding protocol:"),
+
+    # ── OPHTHALMOLOGY (9 more → total 10) ──────────────────────────────────
+    _llm_wf("visual-acuity-screen", "Visual Acuity Screening & Referral", "ophthalmology",
+            ["ophthalmology", "visual-acuity", "Snellen", "LogMAR", "referral"],
+            "Interprets Snellen/LogMAR VA, pinhole test, and refraction. Generates "
+            "referral criteria based on WHO visual impairment classification.",
+            "You are a consultant ophthalmologist interpreting visual acuity.",
+            "Interpret visual acuity and generate referral recommendation:",
+            ["Published"]),
+
+    _llm_wf("glaucoma-risk-tool", "Glaucoma Risk Assessment (NICE NG81)", "ophthalmology",
+            ["ophthalmology", "glaucoma", "IOP", "cup-disc", "NICE-NG81"],
+            "Stratifies glaucoma risk using IOP, CDR, CCT, and visual fields. "
+            "Recommends treatment initiation per NICE NG81 and EGS guidelines.",
+            "You are a glaucoma specialist.",
+            "Assess glaucoma risk and generate treatment recommendation per NICE NG81:"),
+
+    _llm_wf("macular-degeneration-tool", "AMD Classification & Anti-VEGF Eligibility", "ophthalmology",
+            ["ophthalmology", "AMD", "macular-degeneration", "anti-VEGF", "AREDS"],
+            "Classifies AMD (dry/wet/geographic atrophy) using AREDS staging. "
+            "Determines anti-VEGF eligibility per NICE TA155/TA294 and AREDS2 supplements.",
+            "You are a vitreoretinal surgeon managing age-related macular degeneration.",
+            "Classify AMD and determine anti-VEGF eligibility with supplement recommendations:"),
+
+    _llm_wf("red-eye-triage", "Red Eye Emergency Triage", "ophthalmology",
+            ["ophthalmology", "red-eye", "emergency", "uveitis", "angle-closure"],
+            "Differentiates emergency (acute angle closure, chemical injury) from urgent (uveitis, "
+            "corneal ulcer) and routine (conjunctivitis) red eye presentations.",
+            "You are a consultant ophthalmologist triaging red eye presentations.",
+            "Triage red eye and classify urgency with immediate management:"),
+
+    _llm_wf("cataract-surgical-candidate", "Cataract Grading & Surgical Candidacy", "ophthalmology",
+            ["ophthalmology", "cataract", "surgery", "LOCS-III", "IOL"],
+            "Grades cataract severity using LOCS III. Assesses functional impact, surgical "
+            "candidacy, IOL selection, and consent checklist.",
+            "You are a cataract surgeon assessing surgical candidacy.",
+            "Grade cataract and assess surgical candidacy with IOL selection guidance:"),
+
+    _llm_wf("strabismus-amblyopia", "Strabismus & Amblyopia Assessment", "ophthalmology",
+            ["ophthalmology", "strabismus", "amblyopia", "patching", "squint"],
+            "Assesses ocular alignment, deviation type and angle, and amblyopia. "
+            "Generates patching protocol and surgical referral plan.",
+            "You are a paediatric ophthalmologist assessing strabismus.",
+            "Assess strabismus and amblyopia with treatment and surgical plan:"),
+
+    _llm_wf("preschool-vision-screen", "Pre-School Vision Screening (3-5 Years)", "ophthalmology",
+            ["ophthalmology", "paediatrics", "vision-screening", "amblyopia-risk"],
+            "Structured pre-school vision screening using Kay pictures and cover test. "
+            "Identifies amblyopia risk factors and referral criteria.",
+            "You are a paediatric orthoptist performing pre-school vision screening.",
+            "Interpret vision screening results and generate referral recommendation:"),
+
+    _llm_wf("corneal-ulcer-protocol", "Corneal Ulcer Management Protocol", "ophthalmology",
+            ["ophthalmology", "corneal-ulcer", "keratitis", "bacterial", "fungal", "acanthamoeba"],
+            "Differentiates bacterial, fungal, acanthamoeba, and herpetic corneal ulcers. "
+            "Generates scrape protocol and empirical antibiotic/antifungal therapy.",
+            "You are a corneal specialist managing corneal ulcer.",
+            "Diagnose corneal ulcer type and generate treatment protocol with scrape plan:"),
+
+    _llm_wf("dry-eye-management", "Dry Eye Disease Management (TFOS-DEWS)", "ophthalmology",
+            ["ophthalmology", "dry-eye", "TFOS-DEWS", "ocular-surface", "tears"],
+            "Classifies dry eye disease severity using TFOS-DEWS II framework. "
+            "Generates stepwise management from artificial tears to anti-inflammatory therapy.",
+            "You are an anterior segment ophthalmologist managing dry eye disease.",
+            "Classify dry eye severity and generate stepwise management plan:"),
+
+    # ── RESEARCH (10 new) ───────────────────────────────────────────────────
+    _llm_wf("rct-critical-appraisal", "RCT Critical Appraisal (CONSORT/RoB2)", "research",
+            ["research", "EBM", "RCT", "CONSORT", "Cochrane-RoB2"],
+            "Critically appraises randomised controlled trials using CONSORT 2010 and Cochrane "
+            "Risk of Bias 2.0 tool. Generates evidence quality summary.",
+            "You are a clinical epidemiologist performing RCT critical appraisal.",
+            "Critically appraise this RCT using CONSORT checklist and Cochrane RoB2:",
+            ["Published"]),
+
+    _llm_wf("systematic-review-protocol", "Systematic Review Protocol (PRISMA 2020)", "research",
+            ["research", "systematic-review", "PRISMA", "meta-analysis", "PROSPERO"],
+            "Generates a PRISMA 2020-compliant systematic review protocol including PICO "
+            "formulation, search strategy, PROSPERO registration, and risk of bias plan.",
+            "You are a systematic review methodologist.",
+            "Generate a PRISMA 2020-compliant systematic review protocol:"),
+
+    _llm_wf("meta-analysis-interpreter", "Meta-Analysis Interpretation Tool", "research",
+            ["research", "meta-analysis", "forest-plot", "heterogeneity", "funnel-plot"],
+            "Interprets meta-analysis results: forest plot, I² heterogeneity, funnel plot "
+            "publication bias, and Egger's test. Generates GRADE evidence quality rating.",
+            "You are a biostatistician and systematic review expert.",
+            "Interpret meta-analysis results and generate GRADE evidence summary:"),
+
+    _llm_wf("diagnostic-test-accuracy", "Diagnostic Test Accuracy Evaluation (QUADAS-2)", "research",
+            ["research", "diagnostics", "sensitivity", "specificity", "ROC-AUC", "QUADAS2"],
+            "Calculates sensitivity, specificity, LR+/LR-, PPV/NPV, and ROC AUC. "
+            "Applies QUADAS-2 appraisal and Fagan nomogram analysis.",
+            "You are a clinical measurement expert evaluating diagnostic test accuracy.",
+            "Calculate diagnostic accuracy metrics and apply QUADAS-2 appraisal:"),
+
+    _llm_wf("clinical-audit-analysis", "Clinical Audit Analysis & QI Report", "research",
+            ["research", "audit", "quality-improvement", "PDSA", "NICE"],
+            "Analyses clinical audit data against NICE/local standards. Generates gap analysis, "
+            "root cause analysis, and QI PDSA cycle recommendations.",
+            "You are a clinical governance officer and quality improvement specialist.",
+            "Analyse audit data against standards and generate PDSA improvement plan:"),
+
+    _llm_wf("cohort-study-appraisal", "Cohort Study Appraisal (STROBE/NOS)", "research",
+            ["research", "cohort-study", "STROBE", "Newcastle-Ottawa", "confounding"],
+            "Appraises cohort and case-control studies using STROBE checklist and "
+            "Newcastle-Ottawa Scale. Identifies bias, confounding, and evidence quality.",
+            "You are a clinical epidemiologist appraising observational research.",
+            "Appraise cohort/case-control study using STROBE and Newcastle-Ottawa Scale:"),
+
+    _llm_wf("drug-trial-design", "Clinical Trial Design Framework (ICH-GCP)", "research",
+            ["research", "clinical-trial", "RCT-design", "sample-size", "GCP"],
+            "Guides Phase I-III clinical trial design including sample size calculation, "
+            "randomisation, blinding, endpoints, and GCP compliance framework.",
+            "You are a clinical trial design expert and regulatory affairs specialist.",
+            "Design a clinical drug trial framework with sample size and GCP compliance:"),
+
+    _llm_wf("survey-methodology-tool", "Survey Methodology & Results Analysis", "research",
+            ["research", "survey", "Likert-scale", "Cronbach-alpha", "CHERRIES"],
+            "Evaluates survey design validity and reliability. Analyses Likert scale results "
+            "with Cronbach's alpha and identifies non-response bias.",
+            "You are a survey methodology expert.",
+            "Analyse survey design and results with reliability and validity assessment:"),
+
+    _llm_wf("hta-framework-tool", "Health Technology Assessment (GRADE/HTA)", "research",
+            ["research", "HTA", "GRADE", "QALY", "cost-effectiveness", "NICE"],
+            "Generates structured HTA framework with GRADE evidence quality, ICER calculation, "
+            "budget impact analysis, and NICE decision framework recommendation.",
+            "You are a health economist and HTA analyst.",
+            "Conduct health technology assessment with GRADE and cost-effectiveness analysis:"),
+
+    _llm_wf("research-ethics-checker", "Research Ethics & GCP Compliance Check", "research",
+            ["research", "ethics", "Helsinki", "GCP", "consent", "GDPR"],
+            "Screens clinical research protocols against Helsinki Declaration principles and "
+            "ICH-GCP. Generates ethics application checklist and GDPR compliance review.",
+            "You are a research ethics and regulatory affairs expert.",
+            "Screen research protocol for ethical compliance and generate application checklist:"),
+]
+
+DEMO_WORKFLOWS = DEMO_WORKFLOWS + V11_WORKFLOWS
 
 
 async def seed():
@@ -954,6 +1642,11 @@ async def seed():
             "dermatology":       created_users[3],
             "pathology":         created_users[2],
             "emergency_medicine":created_users[1],
+            "emergency":         created_users[1],
+            "neurology":         created_users[0],
+            "pediatrics":        created_users[2],
+            "pharmacy":          created_users[3],
+            "research":          created_users[3],
         }
 
         for wf_data in DEMO_WORKFLOWS:

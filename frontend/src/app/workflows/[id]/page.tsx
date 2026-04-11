@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { AppLayout } from "@/components/shared/layout";
 import { Button, Card, CardContent, Badge, Spinner } from "@/components/ui";
@@ -20,6 +20,8 @@ import { NodeResultCard, ExecutionResultBanner } from "@/components/shared/pipel
 
 // ─────────────────────────────────────────────────────────────────────────────
 
+const ACCEPTED_TYPES = ".pdf,.png,.jpg,.jpeg,.gif,.webp,.csv,.txt,.md,.json";
+
 export default function WorkflowDetailPage() {
   const { id } = useParams();
   const router = useRouter();
@@ -38,6 +40,14 @@ export default function WorkflowDetailPage() {
   const [reviewText, setReviewText] = useState("");
   const [reviewRating, setReviewRating] = useState(5);
   const [submittingReview, setSubmittingReview] = useState(false);
+
+  // File upload state
+  const [showRunPanel, setShowRunPanel] = useState(false);
+  const [uploadedFiles, setUploadedFiles] = useState<File[]>([]);
+  const [freeText, setFreeText] = useState("");
+  const [isDragging, setIsDragging] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
 
   useEffect(() => {
     api
@@ -75,14 +85,43 @@ export default function WorkflowDetailPage() {
   const handleExecute = async () => {
     setExecuting(true);
     try {
-      const result = await api.executeWorkflow(workflow.id);
+      let result;
+      if (uploadedFiles.length > 0) {
+        // Use upload-and-run endpoint
+        result = await api.uploadAndRun(uploadedFiles, workflow.id, freeText ? { clinical_note: freeText } : undefined);
+      } else if (freeText.trim()) {
+        // Text-only execution
+        result = await api.executeWorkflow(workflow.id, { clinical_note: freeText });
+      } else {
+        // Demo mode — no inputs
+        result = await api.executeWorkflow(workflow.id);
+      }
       setExecutionResult(result);
+      setShowRunPanel(false);
+      setUploadedFiles([]);
+      setFreeText("");
       toast({ title: "Workflow executed successfully", variant: "success" });
     } catch {
       toast({ title: "Execution failed", description: "Is the backend running?", variant: "error" });
     } finally {
       setExecuting(false);
     }
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (files) setUploadedFiles((prev) => [...prev, ...Array.from(files)]);
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(false);
+    const files = e.dataTransfer.files;
+    if (files) setUploadedFiles((prev) => [...prev, ...Array.from(files)]);
+  };
+
+  const removeFile = (index: number) => {
+    setUploadedFiles((prev) => prev.filter((_, i) => i !== index));
   };
 
   const handleFork = async () => {
@@ -209,12 +248,77 @@ export default function WorkflowDetailPage() {
             <Button variant="outline" size="sm" onClick={handleFork}>
               <ForkIcon size={14} className="inline mr-1" /> Fork
             </Button>
-            <Button size="sm" onClick={handleExecute} disabled={executing}>
+            <Button size="sm" onClick={() => setShowRunPanel(!showRunPanel)} disabled={executing}>
               {executing ? "Running..." : <><ExecutionIcon size={14} className="inline mr-1" /> Run Workflow</>}
             </Button>
           </div>
         </div>
       </div>
+
+      {/* Run Panel — file upload + text input */}
+      {showRunPanel && (
+        <Card className="mb-6 border-primary/30 bg-primary/5">
+          <CardContent className="p-6">
+            <h3 className="font-heading font-semibold text-gray-900 mb-4 flex items-center gap-2">
+              <ExecutionIcon size={16} className="text-primary" /> Run Workflow
+            </h3>
+
+            {/* Drop zone */}
+            <div
+              className={`border-2 border-dashed rounded-lg p-6 text-center mb-4 transition-colors cursor-pointer ${
+                isDragging ? "border-primary bg-primary/10" : "border-gray-300 hover:border-primary/60"
+              }`}
+              onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+              onDragLeave={() => setIsDragging(false)}
+              onDrop={handleDrop}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <p className="text-sm text-gray-600">
+                <span className="font-medium text-primary">Click to upload</span> or drag &amp; drop
+              </p>
+              <p className="text-xs text-gray-400 mt-1">PDF, PNG, JPG, CSV, TXT, JSON — up to 50 MB each</p>
+              <input
+                ref={fileInputRef}
+                type="file"
+                multiple
+                accept={ACCEPTED_TYPES}
+                className="hidden"
+                onChange={handleFileChange}
+              />
+            </div>
+
+            {/* File list */}
+            {uploadedFiles.length > 0 && (
+              <div className="flex flex-wrap gap-2 mb-4">
+                {uploadedFiles.map((file, i) => (
+                  <span key={i} className="flex items-center gap-1 rounded-full bg-white border px-3 py-1 text-xs text-gray-700">
+                    {file.name} ({(file.size / 1024).toFixed(0)} KB)
+                    <button onClick={() => removeFile(i)} className="ml-1 text-gray-400 hover:text-red-500">✕</button>
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {/* Free text input */}
+            <textarea
+              className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm placeholder:text-gray-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 mb-4"
+              rows={4}
+              placeholder="Paste clinical note, lab results, or any text here (optional if uploading files)…"
+              value={freeText}
+              onChange={(e) => setFreeText(e.target.value)}
+            />
+
+            <div className="flex gap-3">
+              <Button size="sm" onClick={handleExecute} disabled={executing}>
+                {executing ? <><Spinner className="w-4 h-4 inline mr-2" />Running…</> : "Run Now"}
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => { setShowRunPanel(false); setUploadedFiles([]); setFreeText(""); }}>
+                Cancel
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Tags */}
       {workflow.tags && workflow.tags.length > 0 && (

@@ -249,6 +249,54 @@ class ApiClient {
     return this.request<any>(`/api/executions/${id}`);
   }
 
+  // File Upload (multi-modal)
+  async uploadFiles(files: File[]): Promise<{
+    files: Array<{ name: string; type: string; size: number; text?: string; image_data?: string }>;
+    merged: { uploaded_text?: string; uploaded_images?: string[]; uploaded_tables?: string[]; uploaded_file_names?: string[] };
+  }> {
+    const token = this.getToken();
+    const formData = new FormData();
+    for (const file of files) {
+      formData.append("files", file);
+    }
+    const res = await fetch(`${this.baseUrl}/api/files/upload`, {
+      method: "POST",
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: formData,
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: res.statusText }));
+      throw new Error(err.detail || `Upload error: ${res.status}`);
+    }
+    return res.json();
+  }
+
+  async uploadAndRun(
+    files: File[],
+    workflowId: string,
+    extraInputs?: Record<string, unknown>
+  ): Promise<any> {
+    const token = this.getToken();
+    const formData = new FormData();
+    for (const file of files) {
+      formData.append("files", file);
+    }
+    formData.append("workflow_id", workflowId);
+    if (extraInputs) {
+      formData.append("extra_inputs", JSON.stringify(extraInputs));
+    }
+    const res = await fetch(`${this.baseUrl}/api/files/upload-and-run`, {
+      method: "POST",
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: formData,
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: res.statusText }));
+      throw new Error(err.detail || `Upload-and-run error: ${res.status}`);
+    }
+    return res.json();
+  }
+
   // Specialties
   async getSpecialties() {
     return this.request<any[]>("/api/specialties");

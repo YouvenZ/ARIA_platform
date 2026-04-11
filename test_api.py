@@ -28,7 +28,8 @@ token = login["access_token"]
 print(f"[OK] Login: token length={len(token)}")
 
 # 3. List workflows
-wfs = req("/api/workflows/", token=token)
+wfs_resp = req("/api/workflows/?per_page=100", token=token)
+wfs = wfs_resp.get("items", wfs_resp) if isinstance(wfs_resp, dict) else wfs_resp
 print(f"[OK] Workflows: {len(wfs)} seeded workflows")
 for w in wfs[:3]:
     print(f"       - {w['name']} [{w.get('category','?')}] {w['status']}")
@@ -42,7 +43,8 @@ if wfs:
     print(f"     node_results keys: {list(nr.keys())[:5]}")
 
 # 5. Marketplace
-mkt = req("/api/marketplace/", token=token)
+mkt_resp = req("/api/marketplace/", token=token)
+mkt = mkt_resp.get("items", mkt_resp) if isinstance(mkt_resp, dict) else mkt_resp
 print(f"[OK] Marketplace: {len(mkt)} listings")
 
 # 6. My stats
