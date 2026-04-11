@@ -1,7 +1,7 @@
 # ARIA Platform — Current State
 
 > This file is updated iteratively to track completed features, pending work, and known bugs.
-> Last updated: **v1.0.0 — Pagination, Shared Components, Setup.ps1 Fix**
+> Last updated: **v1.1.0 — Multi-Modal File Input, 102 Workflows across 10+ Specialty Categories**
 
 ---
 
@@ -310,18 +310,69 @@
 - [x] **`setup.ps1` rewritten** — ASCII-only characters (PowerShell 5.1 was double-encoding UTF-8 em-dashes/box-drawing chars); Docker daemon check wrapped in `$ErrorActionPreference="Continue"` to prevent stderr warnings from killing script
 - [x] **Docker rebuild verified** — All 5 containers healthy; API returns paginated JSON; all 4 frontend pages return 200
 
+### v1.1.0 — Multi-Modal File Input, 102 Workflows across 10 Specialty Categories
+
+#### Backend — Multi-Modal Input System
+- [x] **`backend/core/app/input_parser.py`** (new) — Multi-modal file parser for workflow inputs
+  - `parse_upload_file(file)` — async; returns `{type, text, image_data, rows, pages, size, content_type}`
+  - PDF: page-by-page text extraction via `pypdf`
+  - Images (PNG/JPG/WEBP/GIF): base64 data-URI encoding for vision models
+  - CSV: raw rows + markdown-formatted table preview
+  - Text/JSON/Markdown: decoded as UTF-8 text
+  - `parse_uploaded_content_for_workflow(parsed_files)` — merges all files into `{uploaded_text, uploaded_images, uploaded_tables, uploaded_file_names}`
+- [x] **`backend/core/app/routers/files.py`** (new) — File upload endpoints
+  - `POST /api/files/upload` — Parse 1+ files, return extracted content + merged dict; max 50 MB per file
+  - `POST /api/files/upload-and-run` — Upload files + execute workflow immediately (uses `clinical_note` from merged text)
+  - Accepted types: `.pdf .png .jpg .jpeg .gif .webp .csv .txt .md .json`
+- [x] **`pyproject.toml`** — Added `pypdf>=4.0.0` and `pillow>=10.0.0`
+- [x] **`docker-compose.yml`** — Added `HF_TOKEN=${HF_TOKEN:-}` env var passthrough
+- [x] **`main.py`** — Registered `files` router; added specialties: `neurology`, `pediatrics`, `pharmacy`, `cross_specialty`, `research`
+
+#### Backend — 102-Workflow Suite (10 Specialty Categories)
+- [x] **`workflows/seed_db.py`** — Added `_llm_wf()` helper (generates compact 2-node `python→llm` workflow definitions); added `V11_WORKFLOWS` list (~80 new entries); DB now contains **102 published workflows**
+- [x] **`workflows/cardiology_suite.py`** — 10 classes: CHADS₂-VASc, HAS-BLED, STEMI management, Echo interpreter, Hypertension management, Lipid optimisation, Heart failure staging, Cardiac arrest protocol, plus inherited originals
+- [x] **`workflows/neurology_suite.py`** — 10 classes: NIHSS, Epilepsy protocol, Headache classifier, MS-MRI assessor, Parkinson staging, Dementia screen, Peripheral neuropathy, Spinal cord injury, ICP management, TIA risk
+- [x] **`workflows/radiology_suite.py`** — 9 classes: CT Head, MRI Brain, Bone fracture grading, PE-CTPA, Liver lesion, Mammography, Spine MRI, Thyroid US, plus DenseNet chest X-ray
+- [x] **`workflows/pathology_suite.py`** — 8 classes: CBC interpreter, Coagulation panel, Metabolic panel, Urinalysis, Thyroid panel, Cardiac biomarkers, Tumour markers, Microbiology culture
+- [x] **`workflows/nursing_suite.py`** — 9 classes: Braden scale, Morse fall, Pain assessment, Fluid balance, Wound assessment, Care plan generator, Sepsis-6 bundle, SBAR communicator, Nutritional screening
+- [x] **`workflows/emergency_suite.py`** — 9 classes: Major trauma protocol, Anaphylaxis, AKI alert, Poisoning/toxicology, Chest pain pathway, Dyspnoea triage, Altered consciousness, Major haemorrhage, Paediatric emergency
+- [x] **`workflows/pharmacy_suite.py`** — 8 classes: Renal dose adjustment, Hepatic dose adjustment, Anticoagulation management, Chemotherapy dosing, WHO pain ladder, Antibiotic stewardship, TPN calculator, NTI monitoring
+- [x] **`workflows/pediatrics_suite.py`** (new) — 9 classes: APGAR scorer, PEWS calculator, Broselow dosing, Immunisation tracker, Neonatal jaundice, Developmental milestones, Paediatric sepsis, Fever triage, Under-5 nutrition
+- [x] **`workflows/ophthalmology_suite.py`** (new) — 9 classes: Visual acuity screening, Glaucoma risk, Diabetic retinopathy grader, Macular degeneration, Red eye triage, Cataract assessment, Strabismus evaluation, Preschool vision screen, Corneal ulcer management
+- [x] **`workflows/research_suite.py`** (new) — 10 classes: RCT critical appraisal, Systematic review tool, Meta-analysis interpretation, Diagnostic test evaluation (ROC/AUC), Clinical audit, Cohort study appraisal (STROBE/NOS), Drug trial design (ICH-GCP), Survey methodology (Cronbach's alpha), HTA (GRADE/ICER/NICE), Research ethics (Helsinki/GDPR)
+- [x] **`workflows/__init__.py`** — Updated: ~100 exports, `WORKFLOW_CLASSES` dict with 100 entries
+
+#### Frontend — File Upload Run Panel
+- [x] **`frontend/src/lib/api.ts`** — Added `uploadFiles(files)` (POST `/api/files/upload`, multipart) and `uploadAndRun(files, workflowId, extraInputs)` (POST `/api/files/upload-and-run`) methods
+- [x] **`frontend/src/app/workflows/[id]/page.tsx`** — Added full Run Panel UI:
+  - Drag-and-drop file upload zone with visual `isDragging` state
+  - Hidden `<input type="file" multiple>` via `useRef<HTMLInputElement>`
+  - File chip list with individual remove buttons
+  - Free-text `<textarea>` for clinical notes / paste-in text
+  - "Run Now" button calls `uploadAndRun()` if files present, `executeWorkflow()` if text-only, or demo mode if empty
+  - Panel toggles via "Run Workflow" button; clears state on success
+
+#### Testing & Verification
+- [x] **Docker rebuilt** — All 5 containers rebuilt with new deps (pypdf, pillow); all healthy
+- [x] **Database re-seeded** — `python seed_db.py` — 102 workflows, 5 users, marketplace listings inserted
+- [x] **`test_api.py` updated** — Fixed paginated response handling (`wfs_resp.get("items")` / `mkt_resp.get("items")`); updated `per_page=100` (API max per page); all 7 tests PASS
+- [x] **File upload endpoint verified** — `POST /api/files/upload` with `.py` test file returns `{files: [{filename, type, size, text_preview, ...}], merged: {uploaded_text, ...}}` correctly
+- [x] **Workflow count verified** — `GET /api/workflows/?per_page=100` returns `total: 102`
+
 ---
 
 ## 🔲 TODO (Next Iterations)
 
 ### High Priority (P0)
 - [ ] Real Celery task execution (replace asyncio with Celery workers for long-running jobs)
-- [ ] MinIO file upload integration (DICOM, images)
+- [x] ~~MinIO file upload integration~~ → multi-modal upload via `/api/files/upload` (v1.1.0)
 - [ ] WebSocket execution progress tracking
 
 ### Medium Priority (P1)
 - [ ] Workflow version history
 - [x] ~~Pagination in workflow/execution/marketplace lists~~ (v1.0.0)
+- [x] ~~Multi-modal input (PDF, images, CSV, text) for workflows~~ (v1.1.0)
+- [x] ~~Each category should have at least 10 workflows~~ — 102 total across 10 categories (v1.1.0)
 - [ ] XAI visualization components (GradCAM heatmap overlay, SHAP bar chart)
 - [ ] DICOM viewer integration (Cornerstone.js)
 ### Lower Priority (P2)
