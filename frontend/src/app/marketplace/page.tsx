@@ -282,8 +282,9 @@ export default function MarketplacePage() {
     setLoading(true);
     api
       .browseMarketplace({ category: category || undefined, search: search || undefined, sort })
-      .then((data) => {
-        if (data && data.length > 0) setListings(data);
+      .then((resp) => {
+        const items = resp?.items || [];
+        if (items.length > 0) setListings(items);
         else setListings(DEMO_LISTINGS);
       })
       .catch(() => setListings(DEMO_LISTINGS))

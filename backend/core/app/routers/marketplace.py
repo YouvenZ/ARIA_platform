@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import select, func
 from sqlalchemy.orm import selectinload
 from app.database import get_db
 from app.models import (
@@ -8,14 +8,14 @@ from app.models import (
 )
 from app.schemas import (
     MarketplaceListingCreate, MarketplaceListingResponse,
-    ReviewCreate, ReviewResponse
+    ReviewCreate, ReviewResponse, PaginatedResponse,
 )
 from app.auth import get_current_user
 
 router = APIRouter(prefix="/api/marketplace", tags=["marketplace"])
 
 
-@router.get("/", response_model=list[MarketplaceListingResponse])
+@router.get("/", response_model=PaginatedResponse[MarketplaceListingResponse])
 async def browse_marketplace(
     db: AsyncSession = Depends(get_db),
     category: str | None = None,
@@ -24,17 +24,20 @@ async def browse_marketplace(
     page: int = Query(1, ge=1),
     per_page: int = Query(20, ge=1, le=100),
 ):
-    query = (
-        select(MarketplaceListing)
-        .options(
-            selectinload(MarketplaceListing.workflow).selectinload(Workflow.author)
-        )
-    )
+    base_query = select(MarketplaceListing)
 
     if category:
-        query = query.where(MarketplaceListing.category == category)
+        base_query = base_query.where(MarketplaceListing.category == category)
     if search:
-        query = query.join(Workflow).where(Workflow.name.ilike(f"%{search}%"))
+        base_query = base_query.join(Workflow).where(Workflow.name.ilike(f"%{search}%"))
+
+    # Count total
+    count_result = await db.execute(select(func.count()).select_from(base_query.subquery()))
+    total = count_result.scalar() or 0
+
+    query = base_query.options(
+        selectinload(MarketplaceListing.workflow).selectinload(Workflow.author)
+    )
 
     if sort == "popular":
         query = query.order_by(MarketplaceListing.downloads.desc())
@@ -45,7 +48,14 @@ async def browse_marketplace(
 
     query = query.offset((page - 1) * per_page).limit(per_page)
     result = await db.execute(query)
-    return result.scalars().all()
+    import math
+    return {
+        "items": result.scalars().all(),
+        "total": total,
+        "page": page,
+        "page_size": per_page,
+        "pages": math.ceil(total / per_page) if per_page else 0,
+    }
 
 
 @router.post("/", response_model=MarketplaceListingResponse, status_code=201)

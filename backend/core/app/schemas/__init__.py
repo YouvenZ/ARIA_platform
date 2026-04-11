@@ -1,6 +1,21 @@
+import math
 import uuid
 from datetime import datetime
+from typing import Generic, TypeVar
 from pydantic import BaseModel, EmailStr, Field
+
+
+# ─── Pagination ──────────────────────────────────────────────
+
+T = TypeVar("T")
+
+
+class PaginatedResponse(BaseModel, Generic[T]):
+    items: list[T]
+    total: int
+    page: int
+    page_size: int
+    pages: int
 
 
 # ─── Auth Schemas ────────────────────────────────────────────
@@ -231,12 +246,3 @@ class InstitutionResponse(BaseModel):
     created_at: datetime
 
     model_config = {"from_attributes": True}
-
-
-# ─── Generic ─────────────────────────────────────────────────
-
-class PaginatedResponse(BaseModel):
-    items: list
-    total: int
-    page: int
-    per_page: int

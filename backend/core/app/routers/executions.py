@@ -2,10 +2,10 @@ import logging
 from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import select, func
 from app.database import get_db
 from app.models import User, Workflow, Execution, ExecutionStatus
-from app.schemas import ExecutionCreate, ExecutionResponse
+from app.schemas import ExecutionCreate, ExecutionResponse, PaginatedResponse
 from app.auth import get_current_user
 from app.pipeline_executor import execute_pipeline
 
@@ -70,7 +70,7 @@ async def create_execution(
     return execution
 
 
-@router.get("/", response_model=list[ExecutionResponse])
+@router.get("/", response_model=PaginatedResponse[ExecutionResponse])
 async def list_executions(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -79,18 +79,33 @@ async def list_executions(
     page: int = Query(1, ge=1),
     per_page: int = Query(20, ge=1, le=100),
 ):
-    query = select(Execution).where(Execution.triggered_by == current_user.id)
+    base_query = select(Execution).where(Execution.triggered_by == current_user.id)
 
     if workflow_id:
-        query = query.where(Execution.workflow_id == workflow_id)
+        base_query = base_query.where(Execution.workflow_id == workflow_id)
     if status:
-        query = query.where(Execution.status == status)
+        base_query = base_query.where(Execution.status == status)
 
-    query = query.order_by(Execution.created_at.desc())
-    query = query.offset((page - 1) * per_page).limit(per_page)
+    # Count total
+    count_result = await db.execute(select(func.count()).select_from(base_query.subquery()))
+    total = count_result.scalar() or 0
+
+    query = (
+        base_query
+        .order_by(Execution.created_at.desc())
+        .offset((page - 1) * per_page)
+        .limit(per_page)
+    )
 
     result = await db.execute(query)
-    return result.scalars().all()
+    import math
+    return {
+        "items": result.scalars().all(),
+        "total": total,
+        "page": page,
+        "page_size": per_page,
+        "pages": math.ceil(total / per_page) if per_page else 0,
+    }
 
 
 @router.get("/{execution_id}", response_model=ExecutionResponse)

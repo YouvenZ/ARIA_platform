@@ -120,8 +120,9 @@ export default function DashboardPage() {
     // Load recommended / public workflows
     api
       .listWorkflows()
-      .then((data) => {
-        if (data && data.length > 0) setWorkflows(data);
+      .then((resp) => {
+        const items = resp?.items || [];
+        if (items.length > 0) setWorkflows(items);
       })
       .catch(() => {});
 
@@ -136,11 +137,12 @@ export default function DashboardPage() {
     // Load recent executions
     api
       .listExecutions()
-      .then((data) => {
-        if (data && data.length > 0) {
-          setExecutions(data);
+      .then((resp) => {
+        const items = resp?.items || [];
+        if (items.length > 0) {
+          setExecutions(items);
           // Build activity feed from real executions
-          const execActivity = data.slice(0, 4).map((ex: any) => ({
+          const execActivity = items.slice(0, 4).map((ex: any) => ({
             type: "execution",
             message: `Workflow execution ${ex.status === "SUCCESS" ? "completed successfully" : ex.status}`,
             time: ex.completed_at || ex.started_at || ex.created_at,

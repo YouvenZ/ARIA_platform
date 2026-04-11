@@ -7,7 +7,8 @@ from slugify import slugify
 from app.database import get_db
 from app.models import User, Workflow, WorkflowNode, WorkflowEdge, WorkflowStatus, WorkflowVisibility, Star
 from app.schemas import (
-    WorkflowCreate, WorkflowUpdate, WorkflowResponse, WorkflowListResponse
+    WorkflowCreate, WorkflowUpdate, WorkflowResponse, WorkflowListResponse,
+    PaginatedResponse,
 )
 from app.auth import get_current_user
 
@@ -72,7 +73,7 @@ async def create_workflow(
     return workflow
 
 
-@router.get("/", response_model=list[WorkflowListResponse])
+@router.get("/", response_model=PaginatedResponse[WorkflowListResponse])
 async def list_workflows(
     db: AsyncSession = Depends(get_db),
     category: str | None = None,
@@ -82,25 +83,37 @@ async def list_workflows(
     page: int = Query(1, ge=1),
     per_page: int = Query(20, ge=1, le=100),
 ):
-    query = (
-        select(Workflow)
-        .options(selectinload(Workflow.author))
-        .where(Workflow.visibility == WorkflowVisibility.PUBLIC)
-    )
+    base_query = select(Workflow).where(Workflow.visibility == WorkflowVisibility.PUBLIC)
 
     if status:
-        query = query.where(Workflow.status == status)
+        base_query = base_query.where(Workflow.status == status)
     if category:
-        query = query.where(Workflow.category == category)
+        base_query = base_query.where(Workflow.category == category)
     if search:
-        query = query.where(Workflow.name.ilike(f"%{search}%"))
+        base_query = base_query.where(Workflow.name.ilike(f"%{search}%"))
 
-    query = query.order_by(Workflow.created_at.desc())
-    query = query.offset((page - 1) * per_page).limit(per_page)
+    # Count total
+    count_result = await db.execute(select(func.count()).select_from(base_query.subquery()))
+    total = count_result.scalar() or 0
+
+    query = (
+        base_query
+        .options(selectinload(Workflow.author))
+        .order_by(Workflow.created_at.desc())
+        .offset((page - 1) * per_page)
+        .limit(per_page)
+    )
 
     result = await db.execute(query)
     workflows = result.scalars().all()
-    return workflows
+    import math
+    return {
+        "items": workflows,
+        "total": total,
+        "page": page,
+        "page_size": per_page,
+        "pages": math.ceil(total / per_page) if per_page else 0,
+    }
 
 
 @router.get("/my", response_model=list[WorkflowListResponse])

@@ -1,5 +1,13 @@
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
+export interface PaginatedResponse<T> {
+  items: T[];
+  total: number;
+  page: number;
+  page_size: number;
+  pages: number;
+}
+
 class ApiClient {
   private baseUrl: string;
   private token: string | null = null;
@@ -119,12 +127,14 @@ class ApiClient {
     category?: string;
     search?: string;
     page?: number;
+    per_page?: number;
   }) {
     const query = new URLSearchParams();
     if (params?.category) query.set("category", params.category);
     if (params?.search) query.set("search", params.search);
     if (params?.page) query.set("page", String(params.page));
-    return this.request<any[]>(`/api/workflows/?${query}`);
+    if (params?.per_page) query.set("per_page", String(params.per_page));
+    return this.request<PaginatedResponse<any>>(`/api/workflows/?${query}`);
   }
 
   async getMyWorkflows() {
@@ -200,13 +210,15 @@ class ApiClient {
     search?: string;
     sort?: string;
     page?: number;
+    per_page?: number;
   }) {
     const query = new URLSearchParams();
     if (params?.category) query.set("category", params.category);
     if (params?.search) query.set("search", params.search);
     if (params?.sort) query.set("sort", params.sort);
     if (params?.page) query.set("page", String(params.page));
-    return this.request<any[]>(`/api/marketplace/?${query}`);
+    if (params?.per_page) query.set("per_page", String(params.per_page));
+    return this.request<PaginatedResponse<any>>(`/api/marketplace/?${query}`);
   }
 
   async createListing(data: any) {
@@ -224,11 +236,13 @@ class ApiClient {
     });
   }
 
-  async listExecutions(params?: { workflow_id?: string; status?: string }) {
+  async listExecutions(params?: { workflow_id?: string; status?: string; page?: number; per_page?: number }) {
     const query = new URLSearchParams();
     if (params?.workflow_id) query.set("workflow_id", params.workflow_id);
     if (params?.status) query.set("status", params.status);
-    return this.request<any[]>(`/api/executions/?${query}`);
+    if (params?.page) query.set("page", String(params.page));
+    if (params?.per_page) query.set("per_page", String(params.per_page));
+    return this.request<PaginatedResponse<any>>(`/api/executions/?${query}`);
   }
 
   async getExecution(id: string) {
