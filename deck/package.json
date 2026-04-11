@@ -1,0 +1,19 @@
+{
+  "name": "aria-pitch-deck",
+  "version": "1.0.0",
+  "description": "ARIA — Harvard HSIL Hackathon 2026 Pitch Deck",
+  "scripts": {
+    "dev":    "slidev slides.md --open",
+    "build":  "slidev build slides.md --base /deck/ --out dist",
+    "export": "slidev export slides.md --format pdf --output aria-pitch.pdf",
+    "preview":"slidev slides.md --port 3030"
+  },
+  "keywords": ["aria", "healthcare", "ai", "slidev"],
+  "author": "ARIA Team",
+  "license": "MIT",
+  "devDependencies": {
+    "@slidev/cli": "^52.14.2",
+    "@slidev/theme-default": "^0.25.0",
+    "@slidev/theme-seriph": "^0.25.0"
+  }
+}
