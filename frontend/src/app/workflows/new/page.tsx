@@ -76,6 +76,7 @@ export default function WorkflowBuilderPage() {
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
   const [workflowName, setWorkflowName] = useState("Untitled Workflow");
   const [workflowDesc, setWorkflowDesc] = useState("");
+  const [workflowCategory, setWorkflowCategory] = useState("");
   const [selectedNode, setSelectedNode] = useState<Node | null>(null);
   const [showYaml, setShowYaml] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -177,6 +178,7 @@ export default function WorkflowBuilderPage() {
       await api.createWorkflow({
         name: workflowName,
         description: workflowDesc,
+        category: workflowCategory || null,
         nodes: wfNodes,
         edges: wfEdges,
         tags: [],
@@ -246,7 +248,7 @@ export default function WorkflowBuilderPage() {
     <AppLayout>
       {/* Toolbar */}
       <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3">
           <input
             type="text"
             value={workflowName}
@@ -254,6 +256,16 @@ export default function WorkflowBuilderPage() {
             className="text-xl font-heading font-bold text-gray-900 bg-transparent border-none outline-none focus:ring-0 p-0"
           />
           <Badge variant="warning">Draft</Badge>
+          <select
+            value={workflowCategory}
+            onChange={(e) => setWorkflowCategory(e.target.value)}
+            className="rounded-md border border-gray-200 px-2 py-1 text-xs text-gray-600 bg-white focus:outline-none focus:ring-1 focus:ring-primary/20"
+          >
+            <option value="">Category...</option>
+            {["radiology","pathology","ophthalmology","cardiology","dermatology","emergency","nursing","general_practice","administration","research","cross_specialty"].map((c) => (
+              <option key={c} value={c}>{c.replace(/_/g," ")}</option>
+            ))}
+          </select>
         </div>
         <div className="flex items-center gap-2">
           <Button variant="outline" size="sm" onClick={handleImportJSON}>

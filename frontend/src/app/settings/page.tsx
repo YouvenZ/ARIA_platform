@@ -18,6 +18,16 @@ import { api } from "@/lib/api";
 import { ProfileIcon, LinkIcon, BellIcon, LockIcon, PacsIcon, HospitalIcon, PackageIcon } from "@/components/icons";
 import { ReactNode } from "react";
 
+const LLM_PROVIDERS = [
+  { value: "anthropic", label: "Anthropic (Claude)", models: ["claude-3-5-haiku-20241022", "claude-3-5-sonnet-20241022", "claude-3-opus-20240229"] },
+  { value: "openai", label: "OpenAI (GPT)", models: ["gpt-4o-mini", "gpt-4o", "gpt-4-turbo"] },
+  { value: "ollama", label: "Ollama (Local / Keyless)", models: ["llama3.1", "mistral", "gemma2"] },
+  { value: "groq", label: "Groq (Fast Inference)", models: ["llama-3.1-70b-versatile", "mixtral-8x7b-32768"] },
+  { value: "together", label: "Together AI", models: ["meta-llama/Llama-3-70b-chat-hf", "mistralai/Mixtral-8x7B-Instruct-v0.1"] },
+  { value: "gemini", label: "Google Gemini", models: ["gemini/gemini-1.5-flash", "gemini/gemini-1.5-pro"] },
+  { value: "azure", label: "Azure OpenAI", models: ["azure/gpt-4o", "azure/gpt-4o-mini"] },
+];
+
 const SPECIALTIES = [
   { value: "", label: "— Select Specialty —" },
   { value: "radiology", label: "Radiology" },
@@ -44,6 +54,23 @@ export default function SettingsPage() {
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [activeSection, setActiveSection] = useState("profile");
 
+  // LLM provider settings (stored in localStorage — frontend preference only)
+  const [llmProvider, setLlmProvider] = useState("anthropic");
+  const [llmModel, setLlmModel] = useState("");
+  const [llmApiKey, setLlmApiKey] = useState("");
+  const [llmBaseUrl, setLlmBaseUrl] = useState("");
+  const [llmSaved, setLlmSaved] = useState(false);
+
+  useEffect(() => {
+    // Load saved LLM prefs from localStorage
+    if (typeof window !== "undefined") {
+      setLlmProvider(localStorage.getItem("aria_llm_provider") || "anthropic");
+      setLlmModel(localStorage.getItem("aria_llm_model") || "");
+      setLlmApiKey(localStorage.getItem("aria_llm_api_key") || "");
+      setLlmBaseUrl(localStorage.getItem("aria_llm_base_url") || "");
+    }
+  }, []);
+
   useEffect(() => {
     if (!authLoading && !isAuthenticated) {
       router.push("/login");
@@ -55,6 +82,17 @@ export default function SettingsPage() {
       setSpecialty(user.specialty || "");
     }
   }, [user, isAuthenticated, authLoading, router]);
+
+  const handleSaveLlm = () => {
+    if (typeof window !== "undefined") {
+      localStorage.setItem("aria_llm_provider", llmProvider);
+      localStorage.setItem("aria_llm_model", llmModel);
+      localStorage.setItem("aria_llm_api_key", llmApiKey);
+      localStorage.setItem("aria_llm_base_url", llmBaseUrl);
+    }
+    setLlmSaved(true);
+    setTimeout(() => setLlmSaved(false), 2500);
+  };
 
   const handleSaveProfile = async () => {
     setSaving(true);
@@ -86,6 +124,7 @@ export default function SettingsPage() {
 
   const SECTIONS: { id: string; label: string; Icon: React.FC<{ size?: number; className?: string }> }[] = [
     { id: "profile", label: "Profile", Icon: ProfileIcon },
+    { id: "ai_provider", label: "AI Provider", Icon: PackageIcon },
     { id: "integrations", label: "Integrations", Icon: LinkIcon },
     { id: "notifications", label: "Notifications", Icon: BellIcon },
     { id: "security", label: "Security", Icon: LockIcon },
@@ -200,6 +239,89 @@ export default function SettingsPage() {
                     <Button onClick={handleSaveProfile} disabled={saving}>
                       {saving ? "Saving..." : "Save Changes"}
                     </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          )}
+
+          {activeSection === "ai_provider" && (
+            <div className="space-y-6">
+              <Card>
+                <CardHeader>
+                  <h2 className="font-heading font-semibold text-lg">AI / LLM Provider</h2>
+                  <p className="text-sm text-gray-500">
+                    Configure which LLM provider powers ARIA&apos;s AI nodes. Settings are stored locally in your browser and used for demo purposes.
+                  </p>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1.5">Provider</label>
+                    <select
+                      value={llmProvider}
+                      onChange={(e) => { setLlmProvider(e.target.value); setLlmModel(""); }}
+                      className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                    >
+                      {LLM_PROVIDERS.map((p) => (
+                        <option key={p.value} value={p.value}>{p.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1.5">Model <span className="text-gray-400 font-normal">(leave blank for provider default)</span></label>
+                    <select
+                      value={llmModel}
+                      onChange={(e) => setLlmModel(e.target.value)}
+                      className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                    >
+                      <option value="">— Provider Default —</option>
+                      {(LLM_PROVIDERS.find((p) => p.value === llmProvider)?.models || []).map((m) => (
+                        <option key={m} value={m}>{m}</option>
+                      ))}
+                    </select>
+                  </div>
+                  {llmProvider !== "ollama" && (
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1.5">API Key</label>
+                      <input
+                        type="password"
+                        value={llmApiKey}
+                        onChange={(e) => setLlmApiKey(e.target.value)}
+                        placeholder={`${llmProvider.toUpperCase()}_API_KEY`}
+                        className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                      />
+                      <p className="text-xs text-gray-400 mt-1">Stored only in your browser. Never sent to ARIA servers.</p>
+                    </div>
+                  )}
+                  {(llmProvider === "ollama" || llmProvider === "azure") && (
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1.5">Base URL</label>
+                      <input
+                        type="text"
+                        value={llmBaseUrl}
+                        onChange={(e) => setLlmBaseUrl(e.target.value)}
+                        placeholder={llmProvider === "ollama" ? "http://localhost:11434" : "https://your-resource.openai.azure.com/"}
+                        className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                      />
+                    </div>
+                  )}
+
+                  <div className="rounded-lg bg-blue-50 border border-blue-100 p-3 text-xs text-blue-700">
+                    <p className="font-medium mb-1">Runtime Configuration</p>
+                    <p>To apply these settings to the backend, set the following environment variables in your <code className="bg-blue-100 px-1 rounded">.env</code> or <code className="bg-blue-100 px-1 rounded">docker-compose.yml</code>:</p>
+                    <pre className="mt-2 font-mono bg-blue-100 rounded p-2 text-[10px] leading-relaxed overflow-x-auto">
+{`LLM_PROVIDER=${llmProvider}
+${llmModel ? `LLM_MODEL=${llmModel}\n` : ""}${llmProvider === "anthropic" ? "ANTHROPIC_API_KEY=<your-key>" : ""}${llmProvider === "openai" ? "OPENAI_API_KEY=<your-key>" : ""}${llmProvider === "groq" ? "GROQ_API_KEY=<your-key>" : ""}${llmProvider === "together" ? "TOGETHER_API_KEY=<your-key>" : ""}${llmProvider === "gemini" ? "GEMINI_API_KEY=<your-key>" : ""}${llmProvider === "ollama" ? `LLM_BASE_URL=${llmBaseUrl || "http://localhost:11434"}` : ""}${llmProvider === "azure" ? `LLM_API_KEY=<your-azure-key>\nLLM_BASE_URL=${llmBaseUrl || "https://your-resource.openai.azure.com/"}` : ""}`}
+                    </pre>
+                  </div>
+
+                  {llmSaved && (
+                    <div className="rounded-md p-3 text-sm bg-green-50 text-green-700">
+                      Provider preferences saved to browser storage.
+                    </div>
+                  )}
+                  <div className="flex justify-end pt-2">
+                    <Button onClick={handleSaveLlm}>Save Provider Settings</Button>
                   </div>
                 </CardContent>
               </Card>

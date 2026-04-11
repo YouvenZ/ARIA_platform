@@ -86,7 +86,7 @@ function formatDuration(seconds: number | null | undefined, startedAt?: string, 
   if (secs == null && startedAt && completedAt) {
     secs = Math.round((new Date(completedAt).getTime() - new Date(startedAt).getTime()) / 1000);
   }
-  if (secs == null || isNaN(secs)) return "â€”";
+  if (secs == null || isNaN(secs)) return "—";
   if (secs < 60) return `${secs}s`;
   const min = Math.floor(secs / 60);
   const sec = secs % 60;
@@ -111,7 +111,10 @@ function NodeResultCard({ nodeId, result }: { nodeId: string; result: any }) {
           </span>
           <span className="text-xs text-gray-500 font-mono">{nodeId}</span>
           {result.model && (
-            <span className="text-xs text-gray-400">Â· {result.model}</span>
+            <span className="text-xs text-gray-400">· {result.model}</span>
+          )}
+          {result.provider && (
+            <span className="rounded bg-teal-100 text-teal-700 px-1.5 py-0.5 text-[10px] font-medium ml-auto">{result.provider}</span>
           )}
         </div>
         <div className="bg-white rounded border border-teal-100 p-3 text-xs text-gray-700 whitespace-pre-wrap max-h-48 overflow-y-auto font-mono leading-relaxed">
@@ -119,7 +122,7 @@ function NodeResultCard({ nodeId, result }: { nodeId: string; result: any }) {
         </div>
         {(result.input_tokens || result.output_tokens) ? (
           <p className="text-xs text-gray-400 mt-1">
-            {result.input_tokens} in Â· {result.output_tokens} out tokens
+            {result.input_tokens} in · {result.output_tokens} out tokens
           </p>
         ) : null}
         {result.note && (
@@ -142,7 +145,7 @@ function NodeResultCard({ nodeId, result }: { nodeId: string; result: any }) {
             {type === "pytorch_model" ? "PyTorch" : "sklearn"}
           </span>
           <span className="text-xs text-gray-500 font-mono">{nodeId}</span>
-          <span className="text-xs text-gray-400">Â· {result.model || result.model_type}</span>
+          <span className="text-xs text-gray-400">· {result.model || result.model_type}</span>
         </div>
         <div className="flex items-center gap-2 mb-2">
           <span className="text-sm font-semibold text-indigo-700">
@@ -167,7 +170,7 @@ function NodeResultCard({ nodeId, result }: { nodeId: string; result: any }) {
           </div>
         ))}
         {result.inference_time_ms && (
-          <p className="text-xs text-gray-400 mt-1">{result.inference_time_ms} ms Â· {result.weights_status}</p>
+          <p className="text-xs text-gray-400 mt-1">{result.inference_time_ms} ms · {result.weights_status}</p>
         )}
       </div>
     );
@@ -183,7 +186,7 @@ function NodeResultCard({ nodeId, result }: { nodeId: string; result: any }) {
             XAI
           </span>
           <span className="text-xs text-gray-500 font-mono">{nodeId}</span>
-          <span className="text-xs text-gray-400">Â· {result.method}</span>
+          <span className="text-xs text-gray-400">· {result.method}</span>
         </div>
         {attrMap && (
           <div className="text-xs text-gray-700 space-y-1">
@@ -239,7 +242,7 @@ function NodeResultCard({ nodeId, result }: { nodeId: string; result: any }) {
           <div className="text-xs text-gray-600">
             <p className="text-gray-400 mb-1">Fired:</p>
             {result.fired_rules.map((r: string, i: number) => (
-              <p key={i} className="font-mono">{r} â†’ {result.flags?.[i]}</p>
+              <p key={i} className="font-mono">{r} → {result.flags?.[i]}</p>
             ))}
           </div>
         )}
@@ -297,7 +300,7 @@ function PipelineResultsPanel({ outputs }: { outputs: any }) {
             <span className="rounded-full bg-indigo-100 text-indigo-700 px-2 py-0.5 text-xs font-medium">
               {pipelineOutputs.prediction}
               {pipelineOutputs.confidence != null &&
-                ` Â· ${(pipelineOutputs.confidence * 100).toFixed(1)}%`}
+                ` · ${(pipelineOutputs.confidence * 100).toFixed(1)}%`}
             </span>
           )}
           {pipelineOutputs.priority && pipelineOutputs.priority !== "normal" && (
@@ -313,7 +316,7 @@ function PipelineResultsPanel({ outputs }: { outputs: any }) {
           )}
           {metadata && (
             <span className="rounded-full bg-gray-100 text-gray-500 px-2 py-0.5 text-xs">
-              {metadata.nodes_completed}/{metadata.total_nodes} nodes Â· {metadata.total_time_ms}ms
+              {metadata.nodes_completed}/{metadata.total_nodes} nodes · {metadata.total_time_ms}ms
             </span>
           )}
         </div>
@@ -487,7 +490,7 @@ export default function ExecutionsPage() {
                           </span>
                         </td>
                         <td className="px-4 py-3 text-gray-500">
-                          {exec.started_at ? timeAgo(exec.started_at) : "â€”"}
+                        {exec.started_at ? timeAgo(exec.started_at) : "—"}
                         </td>
                         <td className="px-4 py-3 text-gray-500 font-mono text-xs">
                           {formatDuration(exec.duration_seconds, exec.started_at, exec.completed_at)}
@@ -552,7 +555,7 @@ export default function ExecutionsPage() {
                       <span className="text-gray-700">
                         {selectedExec.started_at
                           ? formatDate(selectedExec.started_at)
-                          : "â€”"}
+                          : "—"}
                       </span>
                     </div>
                     <div>

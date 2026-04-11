@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { AuthProvider } from "@/components/shared/auth-provider";
 import { ToastProvider } from "@/components/shared/toast-provider";
+import { ErrorBoundary } from "@/components/shared/error-boundary";
 
 export const metadata: Metadata = {
   title: "ARIA — Healthcare AI Workflow Platform",
@@ -18,9 +19,11 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className="antialiased">
-        <ToastProvider>
-          <AuthProvider>{children}</AuthProvider>
-        </ToastProvider>
+        <ErrorBoundary>
+          <ToastProvider>
+            <AuthProvider>{children}</AuthProvider>
+          </ToastProvider>
+        </ErrorBoundary>
       </body>
     </html>
   );

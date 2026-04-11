@@ -1,0 +1,12 @@
+v0.9.0: Unicode fixes, provider badge, AI settings, builder category, Alembic migration, error boundary
+
+Changes:
+- Fixed 11 garbled Unicode chars in executions/page.tsx
+- Added LLM provider teal badge on NodeResultCards (executions + workflow detail)
+- Settings page: new AI Provider section (7 providers, localStorage, env-var instructions)
+- Workflow builder: category dropdown + passed to createWorkflow API
+- New ErrorBoundary component wrapping entire app layout
+- docker-compose.yml: removed deprecated version key
+- Alembic: 0001_initial_schema.py with all 10 tables and 6 enum types
+- test_api.py + test_provider.py: E2E tests (all pass, provider=anthropic confirmed)
+- current_state.md: updated to v0.9.0

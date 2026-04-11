@@ -1,7 +1,7 @@
 # ARIA Platform — Current State
 
 > This file is updated iteratively to track completed features, pending work, and known bugs.
-> Last updated: **v0.8.0 — LiteLLM Integration, DL Image Analysis Pipelines, Extended Workflow Suite**
+> Last updated: **v0.9.0 — Unicode Fixes, LLM Provider Badge, AI Settings Picker, Workflow Category, Error Boundaries, Alembic Migration**
 
 ---
 
@@ -248,24 +248,54 @@
 - [x] **Workflow 12: Sepsis Early Warning 3-Branch Parallel** — qSOFA rules + sklearn model + LLM context → synthesis LLM
 - [x] **`author_map`** extended for `pathology` and `emergency_medicine` categories
 
+### v0.9.0 — Unicode Fixes, LLM Provider Badge, AI Settings Picker, Workflow Category, Error Boundaries, Alembic Migration
+
+#### Bug Fixes
+- [x] **11 garbled Unicode chars fixed in `executions/page.tsx`** — Source file had literal double-encoded UTF-8 bytes (`Â·` → `·`, `â†'` → `→`, `â€"` → `—`) on 11 lines affecting model name pills, token counts, inference time display, fired rules arrow, duration dash, and timestamp dash
+
+#### Frontend — LLM Provider Badge
+- [x] **`executions/page.tsx`** — Added teal provider pill in LLM `NodeResultCard` header: `{result.provider && <span>...{result.provider}</span>}`
+- [x] **`workflows/[id]/page.tsx`** — Same provider pill added to `ExecutionResultBanner` LLM NodeResultCard
+- [x] **E2E verified** — `provider=anthropic` appears on LLM nodes (`llm_context`, `llm_synthesis`) in live execution response
+
+#### Frontend — Settings AI Provider Section
+- [x] **`LLM_PROVIDERS` constant** — 7 providers (anthropic, openai, ollama, groq, together, gemini, azure) each with model list and `requiresKey`/`requiresBaseUrl` flags
+- [x] **State + localStorage persistence** — `llmProvider`, `llmModel`, `llmApiKey`, `llmBaseUrl`; persisted under `aria_llm_*` keys; loaded in `useEffect` on mount
+- [x] **`handleSaveLlm()`** — Saves all 4 settings to localStorage with 2.5s success feedback
+- [x] **"AI Provider" nav section** — Added to SECTIONS array using `PackageIcon`
+- [x] **Full UI block** — Provider dropdown, model dropdown (per-provider options), API key input (hidden for Ollama), Base URL input (Ollama/Azure only), blue info box showing env var instructions for selected provider
+
+#### Frontend — Workflow Builder Category Field
+- [x] **`workflows/new/page.tsx`** — Added `workflowCategory` state, category `<select>` in toolbar (11 specialties), passes `category: workflowCategory || null` to `api.createWorkflow()`
+- [x] **E2E verified** — Creating a workflow with `category: "research"` returns `category=research` in response
+
+#### Frontend — Error Boundary
+- [x] **`components/shared/error-boundary.tsx`** (new) — React class-based `ErrorBoundary` with `getDerivedStateFromError` + `componentDidCatch`; renders friendly error UI with Reload Page button
+- [x] **`app/layout.tsx`** — ErrorBoundary now wraps entire `<ToastProvider>/<AuthProvider>` tree
+
+#### Infrastructure
+- [x] **`docker-compose.yml`** — Removed deprecated `version: "3.9"` key (silences Docker Compose warning)
+- [x] **`backend/core/alembic/versions/0001_initial_schema.py`** (new) — First real Alembic migration; creates all 10 tables (institutions, users, departments, workflows, workflow_nodes, workflow_edges, executions, marketplace_listings, reviews, stars) with 6 enum types plus `upgrade()` and `downgrade()` functions
+
+#### Testing & Verification
+- [x] **`test_api.py`** (new) — 7-step E2E API test: health, login, list 12 workflows, execute Sepsis pipeline (5 node results), marketplace (12 listings), user stats, create workflow with category — **all 7 tests PASS**
+- [x] **Provider field E2E verified** — `test_provider.py` confirms `provider=anthropic` on LLM nodes in live execution
+- [x] **`next build`** — 0 TypeScript errors, 13 pages; Settings page 6.47 → 7.75 kB (AI Provider section confirmed)
+
 ---
 
 ## 🔲 TODO (Next Iterations)
 
 ### High Priority (P0)
-- [ ] Verify React Flow workflow builder saves to backend
-- [ ] Generate Alembic initial migration (`alembic revision --autogenerate`)
-- [ ] Run full end-to-end test with v0.8.0 seed (12 workflows)
-- [ ] Rebuild Docker images with `litellm` dependency
-
-### Medium Priority (P1)
 - [ ] Real Celery task execution (replace asyncio with Celery workers for long-running jobs)
 - [ ] MinIO file upload integration (DICOM, images)
 - [ ] WebSocket execution progress tracking
-- [ ] Workflow version history
-- [ ] Frontend: display `provider` field on LLM NodeResultCards
-- [ ] Settings page: LLM provider picker UI (switch between anthropic/openai/ollama)
 
+### Medium Priority (P1)
+- [ ] Workflow version history
+- [ ] Pagination in workflow/execution/marketplace lists
+- [ ] XAI visualization components (GradCAM heatmap overlay, SHAP bar chart)
+- [ ] DICOM viewer integration (Cornerstone.js)
 ### Lower Priority (P2)
 - [ ] XAI visualization components (GradCAM, SHAP, attention maps)
 - [ ] DICOM viewer integration (Cornerstone.js)
@@ -299,8 +329,8 @@
 | 13 | ~~Medium~~ | ~~Executions page shows "NaN" duration~~ | ✅ Fixed in v0.5.0 |
 | 14 | ~~Low~~ | ~~Profile "Edit Profile" button invisible (white on white)~~ | ✅ Fixed in v0.5.0 |
 | 15 | ~~Low~~ | ~~LLM node hardcoded to Anthropic / Claude~~ | ✅ Fixed in v0.8.0 — LiteLLM, provider-switchable |
-| 16 | Low | docker-compose.yml `version: "3.9"` triggers deprecation warning | Harmless, remove `version` key |
-| 17 | Low | Missing error boundaries in app layout | P2 improvement |
+| 16 | ~~Low~~ | ~~docker-compose.yml `version: "3.9"` triggers deprecation warning~~ | ✅ Fixed in v0.9.0 |
+| 17 | ~~Low~~ | ~~Missing error boundaries in app layout~~ | ✅ Fixed in v0.9.0 — `ErrorBoundary` wraps entire app |
 | 18 | Low | Missing pagination in workflow/execution lists | P1 feature |
 | 19 | Low | `litellm` not installed in frontend Dockerfile (workflows/ package is standalone) | Not required — workflows/ not mounted to backend |
 

@@ -42,6 +42,9 @@ function NodeResultCard({ nodeId, result }: { nodeId: string; result: any }) {
           <span className="rounded px-2 py-0.5 text-white text-xs font-medium" style={{ backgroundColor: color }}>LLM</span>
           <span className="text-xs text-gray-500 font-mono">{nodeId}</span>
           {result.model && <span className="text-xs text-gray-400">· {result.model}</span>}
+          {result.provider && (
+            <span className="rounded bg-teal-100 text-teal-700 px-1.5 py-0.5 text-[10px] font-medium ml-auto">{result.provider}</span>
+          )}
         </div>
         <div className="bg-white rounded border border-teal-100 p-3 text-xs text-gray-700 whitespace-pre-wrap max-h-52 overflow-y-auto font-mono leading-relaxed">
           {result.output || "No output"}
