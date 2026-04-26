@@ -5,6 +5,8 @@ __pycache__/
 .venv/
 venv/
 env/
+.deck/
+.env
 
 # Build outputs
 .next/
@@ -47,3 +49,12 @@ htmlcov/
 # Misc
 *.bak
 *.tmp
+
+# Project-specific ignored files
+test_provider.py
+test_api.py
+current_state.md
+project.md
+
+# Deck (presentation assets)
+deck/
